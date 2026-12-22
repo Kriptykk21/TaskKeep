@@ -8,9 +8,9 @@ Complete quests in real life, earn gold, and grow your own kingdom.
 ![Tests](https://github.com/Kriptykk21/TaskKeep/actions/workflows/deploy.yml/badge.svg)
 
 <p>
-  <img src="docs/screenshots/create.jpeg" width="250" alt="Create your ruler" />
-  <img src="docs/screenshots/quests.jpeg" width="250" alt="Quests screen" />
-  <img src="docs/screenshots/town.jpeg" width="250" alt="Town screen" />
+  <img src="docs/Screenshots/create.jpeg" width="250" alt="Create your ruler" />
+  <img src="docs/Screenshots/quests.jpeg" width="250" alt="Quests screen" />
+  <img src="docs/Screenshots/town.jpeg" width="250" alt="Town screen" />
 </p>
 
 ## How it works
