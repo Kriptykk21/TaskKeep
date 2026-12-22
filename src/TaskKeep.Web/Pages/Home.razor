@@ -22,7 +22,7 @@
                 <BuildingCard Building="building"
                               Gold="town.Gold"
                               CanUpgrade="town.CanUpgrade(building.Type)"
-                              OnUpgrade="Upgrade" />
+                              OnUpgrade="b => Upgrade(b.Type)" />
             }
         </div>
 
@@ -42,7 +42,9 @@
                 </div>
             }
         </div>
+        <ArtCredit />
     </section>
+
 }
 
 @code {

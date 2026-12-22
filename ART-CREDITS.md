@@ -1,0 +1,36 @@
+# Art credits
+
+## Medieval City Builder Pack
+
+**Graphics created by Penzilla Design.**
+
+- Asset pack: Medieval City Builder Pack by Penzilla Design (bought on itch.io)
+- Licence: royalty-free for one project per purchase. Credit to Penzilla Design is required.
+- Used in: the town and building pictures of TaskKeep (`src/TaskKeep.Web/wwwroot/images/buildings/`)
+
+### Changes made to the original art
+
+The licence allows changes as long as they are credited and documented. These are the changes made for TaskKeep:
+
+1. **Resized** to 42% of the original size and placed on a 420 x 400 px transparent canvas, aligned to the bottom.
+2. **Converted** from PNG to WebP (quality 88) to keep the app small on phones.
+3. **Renamed** to the pattern `<building>-<level>.webp` (for example `farm-3.webp`).
+4. **Market levels 3 to 5 are combined images** made from several pack pieces:
+   - Level 3: market stand + bread
+   - Level 4: market stand + bread, plus a market table with apples
+   - Level 5: the same as level 4, plus a second market table with fish
+5. No colours, outlines or shapes of the original art were changed.
+
+### Which pack image is used for each level
+
+| Building   | Level 1        | Level 2      | Level 3                    | Level 4                         | Level 5          |
+|------------|----------------|--------------|----------------------------|---------------------------------|------------------|
+| Farm       | Hay            | Barn         | Herbalist                  | Farm house                      | Mill             |
+| Tavern     | House (clay)   | House (clay, timber) | House (stone base, timber) | House (two storeys, stone + timber) | Tavern     |
+| Blacksmith | Ruin           | Hunter's lodge | House (yellow, stone base) | House (yellow, two storeys, stone) | Blacksmith    |
+| Market     | Market table   | Market stand | Stand + bread (combined)   | + apples table (combined)       | + fish table (combined) |
+| Castle     | Wooden tower base | Wooden tower | Clay tower              | Stone tower                     | Stone tower with roof |
+
+### About the files in this repository
+
+The building pictures are **not** included in this public repository yet. Penzilla Design has been asked for permission to publish the resized images. Until they reply, the files stay only on the developer's computer (the folder is listed in `.gitignore`), and the live demo shows the buildings without pictures.

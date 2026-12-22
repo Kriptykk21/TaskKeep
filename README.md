@@ -65,4 +65,7 @@ dotnet watch
 ## Author
 
 **Mihály Fábrik** – [Portfolio](https://kriptykk21.github.io) · [LinkedIn](https://www.linkedin.com/in/mihaly-fabrik-dev/) · [GitHub](https://github.com/Kriptykk21)
+## Credits
+
+Graphics created by Penzilla Design (Medieval City Builder Pack). See [ART-CREDITS.md](ART-CREDITS.md) for details and the changes made to the art.
 

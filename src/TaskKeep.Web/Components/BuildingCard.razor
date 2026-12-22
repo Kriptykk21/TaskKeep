@@ -1,57 +1,65 @@
-﻿<div class="building @(Building.IsBuilt ? "built" : "")">
-    <div class="building-head">
-        <span class="building-name">@Building.Type</span>
-        <span class="building-level">@LevelText</span>
-    </div>
+﻿@* Shows one building: picture for its current level, level pips, cost and upgrade button. *@
 
-    <p class="building-desc">@Description</p>
+<div class="building @(Building.IsBuilt ? "" : "not-built")">
+    @if (!imageMissing)
+    {
+        <div class="building-art">
+            <img src="@ImagePath"
+                 alt="@Building.Type at level @Building.Level"
+                 class="@(Building.IsBuilt ? "" : "ghost")"
+                 @onerror="() => imageMissing = true" />
+        </div>
+    }
 
-    <div class="level-pips">
-        @for (int i = 1; i <= Building.MaxLevel; i++)
+    <div class="building-info">
+        <h3>@Building.Type</h3>
+        <p class="building-desc">@Description</p>
+
+        <div class="level-pips">
+            @for (var i = 1; i <= Building.MaxLevel; i++)
+            {
+                <span class="pip @(i <= Building.Level ? "filled" : "")"></span>
+            }
+        </div>
+
+        @if (Building.IsMaxLevel)
         {
-            <span class="pip @(i <= Building.Level ? "on" : "")"></span>
+            <p class="building-max">Fully upgraded</p>
+        }
+        else
+        {
+            <button class="btn"
+                    disabled="@(!CanUpgrade)"
+                    @onclick="() => OnUpgrade.InvokeAsync(Building)">
+                @(Building.IsBuilt ? "Upgrade" : "Build") for @Building.NextUpgradeCost gold
+            </button>
         }
     </div>
-
-    @if (Building.IsMaxLevel)
-    {
-        <p class="maxed">Fully upgraded</p>
-    }
-    else
-    {
-        <button type="button" class="upgrade"
-                disabled="@(!CanUpgrade)"
-                @onclick="() => OnUpgrade.InvokeAsync(Building.Type)">
-            @ButtonText
-        </button>
-    }
 </div>
 
 @code {
-    // Data down: given by the page.
     [Parameter, EditorRequired] public Building Building { get; set; } = default!;
     [Parameter] public int Gold { get; set; }
     [Parameter] public bool CanUpgrade { get; set; }
+    [Parameter] public EventCallback<Building> OnUpgrade { get; set; }
 
-    // Event up: the page listens to this.
-    [Parameter] public EventCallback<BuildingType> OnUpgrade { get; set; }
+    // Becomes true if the picture file isn't found (e.g. on the live site before the art is allowed on GitHub).
+    private bool imageMissing;
 
-    private int Cost => Building.NextUpgradeCost ?? 0;
+    // Level 0 has no picture of its own, so we show level 1 as a grey preview.
+    private int ShownLevel => Math.Max(Building.Level, 1);
 
-    private string LevelText => Building.IsBuilt ? $"Level {Building.Level}" : "Not built";
-
-    private string ButtonText =>
-        !CanUpgrade ? $"Need {Cost - Gold} more gold"
-        : Building.IsBuilt ? $"Upgrade to level {Building.Level + 1} · {Cost} gold"
-        : $"Build · {Cost} gold";
+    // e.g. "images/buildings/farm-3.webp" (no leading slash, because of the /TaskKeep/ base path)
+    private string ImagePath =>
+        $"images/buildings/{Building.Type.ToString().ToLowerInvariant()}-{ShownLevel}.webp";
 
     private string Description => Building.Type switch
     {
-        BuildingType.Farm => "Feeds your people. The first step of every kingdom.",
-        BuildingType.Tavern => "Where your townsfolk gather after a long day.",
-        BuildingType.Blacksmith => "Forges tools and weapons for your town.",
-        BuildingType.Market => "Brings traders and coin from distant lands.",
-        BuildingType.Castle => "The seat of your rule. Expensive, but legendary.",
+        BuildingType.Farm => "Feeds your people. Every kingdom starts in the fields.",
+        BuildingType.Tavern => "Warm ale and gossip. Keeps your subjects happy.",
+        BuildingType.Blacksmith => "Tools and blades forged in fire.",
+        BuildingType.Market => "Traders gather here to sell their goods.",
+        BuildingType.Castle => "The seat of your rule. Grows from a watchtower to a fortress.",
         _ => ""
     };
 }
