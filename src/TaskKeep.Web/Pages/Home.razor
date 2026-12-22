@@ -22,7 +22,13 @@
         {
             <div class="placement-bar">
                 <span>@PlacementText(town)</span>
-                <button type="button" @onclick="CancelPlacing">Cancel</button>
+                <div class="placement-actions">
+                    <button type="button" class="place-confirm" disabled="@(!CanConfirm(town))"
+                            @onclick="ConfirmPlacement">
+                        Place ✓
+                    </button>
+                    <button type="button" @onclick="CancelPlacing">Cancel</button>
+                </div>
             </div>
         }
         else if (message is not null && selected is null)
@@ -33,6 +39,11 @@
         <TownScene Town="town"
                    OnSelect="SelectBuilding"
                    Placing="IsPlacing"
+                   GhostType="GhostTypeFor(town)"
+                   GhostLevel="GhostLevelFor(town)"
+                   MovingId="movingId"
+                   GhostTile="ghostTile"
+                   OnGhostMoved="p => ghostTile = p"
                    OnTileSelected="PlaceOnTile" />
 
         @if (selected is not null)
@@ -125,6 +136,9 @@
     private Guid? movingId;
     private bool IsPlacing => placingType is not null || movingId is not null;
 
+    // The tile the ghost building stands on while placing.
+    private GridPosition? ghostTile;
+
     protected override void OnInitialized()
     {
         if (!Game.HasTown)
@@ -163,6 +177,9 @@
     {
         buildMenuOpen = false;
         placingType = type;
+
+        // Start the ghost on a free tile near the middle, so it's visible right away (useful on a phone).
+        ghostTile = Game.Town!.FindFreePositionNearCenter();
     }
 
     // ---------- Moving ----------
@@ -173,6 +190,7 @@
         selected = null;
         message = null;
         movingId = building.Id;
+        ghostTile = building.Position;
     }
 
     // ---------- Placement mode ----------
@@ -181,21 +199,41 @@
     {
         if (placingType is BuildingType type)
         {
-            return $"Tap a free tile for your new {type} ({town.BuildCost(type)} gold)";
+            return $"New {type} ({town.BuildCost(type)} gold): drag it to a free tile";
         }
 
         if (movingId is Guid id)
         {
-            return $"Tap a free tile to move your {town.GetBuilding(id).Type}";
+            return $"Moving your {town.GetBuilding(id).Type}: drag it to a free tile";
         }
 
         return "";
+    }
+
+    // What the ghost looks like: the new type at level 1, or the moved building as it is.
+    private BuildingType? GhostTypeFor(Town town) =>
+        placingType ?? (movingId is Guid id ? town.GetBuilding(id).Type : null);
+
+    private int GhostLevelFor(Town town) =>
+        movingId is Guid id ? town.GetBuilding(id).Level : 1;
+
+    // "Place ✓" only works when the ghost stands on a free tile.
+    private bool CanConfirm(Town town) =>
+        ghostTile is GridPosition tile && town.CanPlaceAt(tile);
+
+    private async Task ConfirmPlacement()
+    {
+        if (ghostTile is GridPosition tile)
+        {
+            await PlaceOnTile(tile);
+        }
     }
 
     private void CancelPlacing()
     {
         placingType = null;
         movingId = null;
+        ghostTile = null;
     }
 
     // Called by TownScene when a lit-up tile is tapped.

@@ -820,32 +820,72 @@ input {
         cursor: pointer;
     }
 
-/* Free tiles in placement mode: green, gently pulsing diamonds */
-.tile-pick {
+/* Free tiles in placement mode: soft green diamonds */
+.tile-free {
     position: absolute;
     clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-    background: rgba(140, 230, 100, 0.5);
-    border: none;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    animation: tile-pulse 1s ease-in-out infinite alternate;
+    background: rgba(140, 230, 100, 0.3);
+    pointer-events: none;
 }
 
-    .tile-pick:hover,
-    .tile-pick:focus-visible {
-        background: rgba(255, 225, 110, 0.8);
-        animation: none;
-    }
-
-@keyframes tile-pulse {
-    from {
-        opacity: 0.5;
-    }
-
-    to {
-        opacity: 1;
-    }
+/* The tile under the ghost: green = fits, red = doesn't */
+.ghost-tile {
+    position: absolute;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    pointer-events: none;
 }
+
+    .ghost-tile.ok {
+        background: rgba(140, 230, 100, 0.85);
+    }
+
+    .ghost-tile.bad {
+        background: rgba(230, 70, 50, 0.75);
+    }
+
+/* The ghost building that follows the mouse or finger */
+.ghost-building {
+    opacity: 0.8;
+}
+
+    .ghost-building.ok {
+        filter: drop-shadow(0 0 4px rgb(140, 230, 100));
+    }
+
+    .ghost-building.bad {
+        opacity: 0.55;
+        filter: grayscale(0.6) drop-shadow(0 0 4px rgb(230, 70, 50));
+    }
+
+/* A building being moved is drawn faded at its old spot */
+.town-building.is-moving {
+    opacity: 0.35;
+}
+
+/* See-through layer that catches the mouse and fingers in placement mode.
+   touch-action: none stops the phone from scrolling or zooming while you drag. */
+.place-layer {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+    cursor: crosshair;
+}
+
+/* Place ✓ and Cancel next to each other in the placement bar */
+.placement-actions {
+    display: flex;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+
+.placement-bar .place-confirm {
+    background: var(--red);
+}
+
+    .placement-bar .place-confirm:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
 
 /* Build menu */
 .sheet-title {

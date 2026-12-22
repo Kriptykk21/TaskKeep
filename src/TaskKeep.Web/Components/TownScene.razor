@@ -1,10 +1,12 @@
 ﻿@using System.Globalization
+@using Microsoft.JSInterop
 @using TaskKeep.Core.Map
+@inject IJSRuntime JS
 @* The town view. A grass pattern fills the whole screen; the 8 × 8 town land sits in the middle,
    with the pond, the buildings and (in placement mode) the free tiles drawn on top. *@
 
 <div class="town-field" style="@FieldStyle">
-    <div class="town-scene" style="@SceneStyle">
+    <div class="town-scene" style="@SceneStyle" @ref="sceneElement">
         @* 1. A soft lighter diamond that shows where your land is. *@
         <div class="town-land" style="@LandStyle"></div>
 
@@ -37,7 +39,7 @@
             }
             else
             {
-                <img class="town-building"
+                <img class="town-building @(building.Id == MovingId ? "is-moving" : "")"
                      src="@BuildingImage(building)"
                      style="@BuildingStyle(building.Position)"
                      alt=""
@@ -47,14 +49,23 @@
 
         @if (Placing)
         {
-            @* 4a. Placement mode: every free tile lights up and can be tapped. *@
+            @* 4a. Placement mode: free tiles glow softly… *@
             @foreach (var position in Town.FreePositions())
             {
-                <button type="button"
-                        class="tile-pick"
-                        style="@TileFaceStyle(position)"
-                        aria-label="Tile @position.X, @position.Y"
-                        @onclick="() => OnTileSelected.InvokeAsync(position)"></button>
+                <div class="tile-free" style="@TileFaceStyle(position)"></div>
+            }
+
+            @* …and the ghost building stands on the tile under the mouse or finger:
+               green when it can go there, red when it can't. *@
+            @if (GhostType is BuildingType ghostType && GhostTile is GridPosition ghost)
+            {
+                var ok = GhostFits(ghost);
+
+                <div class="ghost-tile @(ok ? "ok" : "bad")" style="@TileFaceStyle(ghost)"></div>
+                <img class="town-building ghost-building @(ok ? "ok" : "bad")"
+                     src="@ImageFor(ghostType, GhostLevel)"
+                     style="@BuildingStyle(ghost)"
+                     alt="" />
             }
         }
         else
@@ -70,14 +81,37 @@
             }
         }
     </div>
+
+    @if (Placing)
+    {
+        @* 5. In placement mode, a see-through layer over the whole screen catches the mouse and fingers. *@
+        <div class="place-layer"
+             @onpointerdown="PointerDown"
+             @onpointermove="PointerMove"
+             @onpointerup="PointerUp"
+             @onpointercancel="() => dragging = false"></div>
+    }
 </div>
 
 @code {
     [Parameter, EditorRequired] public Town Town { get; set; } = default!;
     [Parameter] public EventCallback<Building> OnSelect { get; set; }
 
-    // Placement mode: free tiles light up, and tapping one calls OnTileSelected.
+    // ---------- Placement mode ----------
     [Parameter] public bool Placing { get; set; }
+
+    // What the ghost looks like: the type and level of the building being placed or moved.
+    [Parameter] public BuildingType? GhostType { get; set; }
+    [Parameter] public int GhostLevel { get; set; } = 1;
+
+    // The building being moved (it is drawn faded at its old spot), or null when building something new.
+    [Parameter] public Guid? MovingId { get; set; }
+
+    // The tile the ghost stands on. Home owns it; we only report changes ("data down, events up").
+    [Parameter] public GridPosition? GhostTile { get; set; }
+    [Parameter] public EventCallback<GridPosition> OnGhostMoved { get; set; }
+
+    // A mouse click places the building right away. On a phone, the player confirms with a button instead.
     [Parameter] public EventCallback<GridPosition> OnTileSelected { get; set; }
 
     // ---------- Layout ----------
@@ -107,12 +141,91 @@
     private IEnumerable<Building> BuildingsBackToFront =>
         Town.Buildings.OrderBy(b => b.Position.X + b.Position.Y);
 
+    // ---------- Following the mouse or finger ----------
+    private ElementReference sceneElement;
+    private bool dragging;
+
+    private async Task PointerDown(PointerEventArgs e)
+    {
+        dragging = true;
+        await MoveGhostTo(e);
+    }
+
+    // A mouse moves the ghost just by hovering. A finger only while it touches the screen.
+    private async Task PointerMove(PointerEventArgs e)
+    {
+        if (e.PointerType == "mouse" || dragging)
+        {
+            await MoveGhostTo(e);
+        }
+    }
+
+    private async Task PointerUp(PointerEventArgs e)
+    {
+        dragging = false;
+
+        if (await TileUnder(e) is not GridPosition tile)
+        {
+            return;
+        }
+
+        await OnGhostMoved.InvokeAsync(tile);
+
+        // Mouse: a click places it. Finger: lifting it only leaves the ghost there.
+        if (e.PointerType == "mouse" && GhostFits(tile))
+        {
+            await OnTileSelected.InvokeAsync(tile);
+        }
+    }
+
+    private async Task MoveGhostTo(PointerEventArgs e)
+    {
+        if (await TileUnder(e) is GridPosition tile && tile != GhostTile)
+        {
+            await OnGhostMoved.InvokeAsync(tile);
+        }
+    }
+
+    // Which tile is under the mouse or finger? The reverse of the iso math above.
+    private async Task<GridPosition?> TileUnder(PointerEventArgs e)
+    {
+        // Ask the browser where the scene is on screen right now: [left, top, width, height].
+        var rect = await JS.InvokeAsync<double[]>("taskKeep.rect", sceneElement);
+        if (rect[2] <= 0 || rect[3] <= 0)
+        {
+            return null;
+        }
+
+        // Screen pixels → pack pixels inside the scene.
+        double x = (e.ClientX - rect[0]) / rect[2] * SceneWidth;
+        double y = (e.ClientY - rect[1]) / rect[3] * SceneHeight;
+
+        // Tile (X, Y) has its diamond centre at:
+        //   x = Size·256 + (X − Y)·256      y = Headroom + 68 + 128 + (X + Y)·128
+        // so we solve for X − Y and X + Y, then for X and Y.
+        double xMinusY = (x - Size * HalfWidth) / HalfWidth;
+        double xPlusY = (y - (Headroom + FaceTop + FaceHeight / 2)) / HalfHeight;
+
+        var tile = new GridPosition(
+            (int)Math.Round((xPlusY + xMinusY) / 2),
+            (int)Math.Round((xPlusY - xMinusY) / 2));
+
+        return Town.Map.IsInside(tile) ? tile : null;
+    }
+
+    // Can the ghost go here? A moved building may also "stay" on its own tile.
+    private bool GhostFits(GridPosition tile) =>
+        Town.CanPlaceAt(tile) ||
+        (MovingId is Guid id && Town.GetBuilding(id).Position == tile);
+
     // ---------- Pictures ----------
     private bool waterMissing;
     private readonly HashSet<Guid> missingImages = new();
 
-    private static string BuildingImage(Building b) =>
-        $"images/buildings/{b.Type.ToString().ToLowerInvariant()}-{b.Level}.webp";
+    private static string BuildingImage(Building b) => ImageFor(b.Type, b.Level);
+
+    private static string ImageFor(BuildingType type, int level) =>
+        $"images/buildings/{type.ToString().ToLowerInvariant()}-{level}.webp";
 
     // ---------- Styles ----------
 
