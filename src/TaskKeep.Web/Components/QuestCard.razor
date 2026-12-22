@@ -1,25 +1,77 @@
 ﻿<div class="quest @(Quest.IsCompleted ? "done" : "")">
-    <div class="quest-info">
-        <span class="quest-title">@Quest.Title</span>
-        <span class="quest-meta">@MetaText</span>
+    <div class="quest-row">
+        <div class="quest-info">
+            <span class="quest-title">@Quest.Title</span>
+            <span class="quest-meta">@MetaText</span>
+        </div>
+
+        @if (!Quest.IsCompleted)
+        {
+            <div class="quest-actions">
+                <label class="photo-btn @(processing ? "busy" : "")" for="photo-@Quest.Id">
+                    @(processing ? "…" : "Photo")
+                </label>
+                <InputFile id="@($"photo-{Quest.Id}")" class="hidden-input" accept="image/*" OnChange="HandlePhoto" />
+
+                <button type="button" class="complete" disabled="@processing"
+                        @onclick="() => OnComplete.InvokeAsync(new QuestCompletion(Quest, null))">
+                    Done
+                </button>
+            </div>
+        }
     </div>
 
-    @if (!Quest.IsCompleted)
+    @if (Quest.HasProof)
     {
-        <button type="button" class="complete" @onclick="() => OnComplete.InvokeAsync(Quest)">Done</button>
+        <img class="proof-thumb" src="@Quest.ProofPhoto" alt="Proof photo for @Quest.Title" />
+    }
+
+    @if (photoError is not null)
+    {
+        <p class="error">@photoError</p>
     }
 </div>
 
 @code {
     [Parameter, EditorRequired] public Quest Quest { get; set; } = default!;
 
-    // The page listens to this, like a UnityEvent.
-    [Parameter] public EventCallback<Quest> OnComplete { get; set; }
+    // The page listens to this. It now says how the quest was completed.
+    [Parameter] public EventCallback<QuestCompletion> OnComplete { get; set; }
+
+    private bool processing;
+    private string? photoError;
 
     // The small grey line under the title.
     private string MetaText => Quest.IsCompleted
         ? (Quest.GoldEarned > 0
-            ? $"{Quest.Size} · +{Quest.GoldEarned} gold"
+            ? $"{Quest.Size} · +{Quest.GoldEarned} gold{(Quest.HasProof ? " · with photo" : "")}"
             : $"{Quest.Size} · no gold (daily limit)")
-        : $"{Quest.Size} · {Quest.GoldReward} gold";
+        : $"{Quest.Size} · {Quest.GoldReward} gold (+{Quest.ProofBonus} with photo)";
+
+    // Runs when a photo is picked: shrink it, turn it into text, and report it to the page.
+    private async Task HandlePhoto(InputFileChangeEventArgs e)
+    {
+        processing = true;
+        photoError = null;
+
+        try
+        {
+            var small = await e.File.RequestImageFileAsync("image/jpeg", 480, 480);
+
+            await using var stream = small.OpenReadStream(maxAllowedSize: 2 * 1024 * 1024);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+
+            string dataUrl = "data:image/jpeg;base64," + Convert.ToBase64String(memory.ToArray());
+            await OnComplete.InvokeAsync(new QuestCompletion(Quest, dataUrl));
+        }
+        catch (Exception)
+        {
+            photoError = "That photo couldn't be used. Please try another one.";
+        }
+        finally
+        {
+            processing = false;
+        }
+    }
 }

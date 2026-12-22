@@ -46,7 +46,7 @@
         }
         @foreach (var quest in town.ActiveQuests)
         {
-            <QuestCard Quest="quest" OnComplete="CompleteQuest" />
+            <QuestCard @key="quest.Id" Quest="quest" OnComplete="CompleteQuest" />
         }
 
         @if (town.CompletedQuests.Any())
@@ -54,7 +54,7 @@
             <h2>Completed</h2>
             @foreach (var quest in town.CompletedQuests)
             {
-                <QuestCard Quest="quest" />
+                <QuestCard @key="quest.Id" Quest="quest" />
             }
         }
     </section>
@@ -91,16 +91,29 @@
         await Game.SaveAsync();
     }
 
-    // Called by a QuestCard when its Done button is tapped.
-    private async Task CompleteQuest(Quest quest)
+    // Called by a QuestCard when a quest is completed, with or without a photo.
+    private async Task CompleteQuest(QuestCompletion completion)
     {
-        int gold = Game.Town!.CompleteQuest(quest.Id);
+        var quest = completion.Quest;
+        int gold = Game.Town!.CompleteQuest(quest.Id, completion.Photo);
         rewardWasGold = gold > 0;
 
-        rewardMessage = gold > 0
-            ? $"Quest complete: +{gold} gold!"
-            : $"Quest complete! You've reached today's limit for {quest.Size} quests, so no gold this time. Come back tomorrow!";
+        if (gold == 0)
+        {
+            rewardMessage = $"Quest complete! You've reached today's limit for {quest.Size} quests, so no gold this time. Come back tomorrow!";
+        }
+        else if (quest.HasProof)
+        {
+            rewardMessage = $"Quest complete with photo: +{gold} gold (including +{quest.ProofBonus} bonus)!";
+        }
+        else
+        {
+            rewardMessage = $"Quest complete: +{gold} gold!";
+        }
 
-        await Game.SaveAsync();
+        bool saved = await Game.SaveAsync();
+        errorMessage = saved
+            ? null
+            : "Your device storage is full, so this couldn't be saved. Your progress may be lost when you close the app.";
     }
 }

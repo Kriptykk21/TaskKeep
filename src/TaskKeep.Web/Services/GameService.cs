@@ -28,15 +28,24 @@ public class GameService
     }
 
     // Writes the current town into the browser's localStorage as JSON.
-    public async Task SaveAsync()
+    // Returns false if saving failed, for example when the device storage is full.
+    public async Task<bool> SaveAsync()
     {
         if (Town is null)
         {
-            return;
+            return false;
         }
 
-        string json = JsonSerializer.Serialize(Town.ToSnapshot());
-        await _js.InvokeVoidAsync("localStorage.setItem", SaveKey, json);
+        try
+        {
+            string json = JsonSerializer.Serialize(Town.ToSnapshot());
+            await _js.InvokeVoidAsync("localStorage.setItem", SaveKey, json);
+            return true;
+        }
+        catch (JSException)
+        {
+            return false;
+        }
     }
 
     // Reads the saved town, if there is one.
