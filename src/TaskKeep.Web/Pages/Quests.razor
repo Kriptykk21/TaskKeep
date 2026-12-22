@@ -21,7 +21,8 @@
                 <button type="button"
                         class="choice @(size == newSize ? "selected" : "")"
                         @onclick="() => newSize = size">
-                    @size
+                    <span>@size</span>
+                    <span class="choice-sub">@town.RemainingRewardsToday(size) left today</span>
                 </button>
             }
         </div>
@@ -35,7 +36,7 @@
 
         @if (rewardMessage is not null)
         {
-            <p class="reward">@rewardMessage</p>
+            <p class="reward @(rewardWasGold ? "" : "none")">@rewardMessage</p>
         }
 
         <h2>Active quests</h2>
@@ -64,6 +65,7 @@
     private QuestSize newSize = QuestSize.Small;
     private string? errorMessage;
     private string? rewardMessage;
+    private bool rewardWasGold;
 
     protected override void OnInitialized()
     {
@@ -91,6 +93,10 @@
     private void CompleteQuest(Quest quest)
     {
         int gold = Game.Town!.CompleteQuest(quest.Id);
-        rewardMessage = $"Quest complete: +{gold} gold!";
+        rewardWasGold = gold > 0;
+
+        rewardMessage = gold > 0
+            ? $"Quest complete: +{gold} gold!"
+            : $"Quest complete! You've reached today's limit for {quest.Size} quests, so no gold this time. Come back tomorrow!";
     }
 }

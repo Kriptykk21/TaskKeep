@@ -1,7 +1,7 @@
 ﻿<div class="quest @(Quest.IsCompleted ? "done" : "")">
     <div class="quest-info">
         <span class="quest-title">@Quest.Title</span>
-        <span class="quest-meta">@Quest.Size · @Quest.GoldReward gold</span>
+        <span class="quest-meta">@MetaText</span>
     </div>
 
     @if (!Quest.IsCompleted)
@@ -15,4 +15,11 @@
 
     // The page listens to this, like a UnityEvent.
     [Parameter] public EventCallback<Quest> OnComplete { get; set; }
+
+    // The small grey line under the title.
+    private string MetaText => Quest.IsCompleted
+        ? (Quest.GoldEarned > 0
+            ? $"{Quest.Size} · +{Quest.GoldEarned} gold"
+            : $"{Quest.Size} · no gold (daily limit)")
+        : $"{Quest.Size} · {Quest.GoldReward} gold";
 }

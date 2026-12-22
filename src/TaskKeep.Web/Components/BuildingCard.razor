@@ -1,0 +1,57 @@
+﻿<div class="building @(Building.IsBuilt ? "built" : "")">
+    <div class="building-head">
+        <span class="building-name">@Building.Type</span>
+        <span class="building-level">@LevelText</span>
+    </div>
+
+    <p class="building-desc">@Description</p>
+
+    <div class="level-pips">
+        @for (int i = 1; i <= Building.MaxLevel; i++)
+        {
+            <span class="pip @(i <= Building.Level ? "on" : "")"></span>
+        }
+    </div>
+
+    @if (Building.IsMaxLevel)
+    {
+        <p class="maxed">Fully upgraded</p>
+    }
+    else
+    {
+        <button type="button" class="upgrade"
+                disabled="@(!CanUpgrade)"
+                @onclick="() => OnUpgrade.InvokeAsync(Building.Type)">
+            @ButtonText
+        </button>
+    }
+</div>
+
+@code {
+    // Data down: given by the page.
+    [Parameter, EditorRequired] public Building Building { get; set; } = default!;
+    [Parameter] public int Gold { get; set; }
+    [Parameter] public bool CanUpgrade { get; set; }
+
+    // Event up: the page listens to this.
+    [Parameter] public EventCallback<BuildingType> OnUpgrade { get; set; }
+
+    private int Cost => Building.NextUpgradeCost ?? 0;
+
+    private string LevelText => Building.IsBuilt ? $"Level {Building.Level}" : "Not built";
+
+    private string ButtonText =>
+        !CanUpgrade ? $"Need {Cost - Gold} more gold"
+        : Building.IsBuilt ? $"Upgrade to level {Building.Level + 1} · {Cost} gold"
+        : $"Build · {Cost} gold";
+
+    private string Description => Building.Type switch
+    {
+        BuildingType.Farm => "Feeds your people. The first step of every kingdom.",
+        BuildingType.Tavern => "Where your townsfolk gather after a long day.",
+        BuildingType.Blacksmith => "Forges tools and weapons for your town.",
+        BuildingType.Market => "Brings traders and coin from distant lands.",
+        BuildingType.Castle => "The seat of your rule. Expensive, but legendary.",
+        _ => ""
+    };
+}

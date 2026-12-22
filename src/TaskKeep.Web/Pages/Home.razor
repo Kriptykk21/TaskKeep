@@ -9,16 +9,53 @@
     <section class="panel">
         <h1>@town.FullTitle</h1>
         <p class="gold">Gold: @town.Gold</p>
-        <p>Your town has been founded. Quests and buildings come next.</p>
+
+        @if (message is not null)
+        {
+            <p class="reward">@message</p>
+        }
+
+        <h2>Buildings</h2>
+        <div class="buildings">
+            @foreach (var building in town.Buildings)
+            {
+                <BuildingCard Building="building"
+                              Gold="town.Gold"
+                              CanUpgrade="town.CanUpgrade(building.Type)"
+                              OnUpgrade="Upgrade" />
+            }
+        </div>
     </section>
 }
 
 @code {
+    private string? message;
+
     protected override void OnInitialized()
     {
         if (!Game.HasTown)
         {
             Nav.NavigateTo("create");
         }
+    }
+
+    // Called by a BuildingCard when its button is tapped.
+    private void Upgrade(BuildingType type)
+    {
+        var town = Game.Town!;
+        bool wasBuilt = town.GetBuilding(type).IsBuilt;
+
+        try
+        {
+            town.UpgradeBuilding(type);
+        }
+        catch (InvalidOperationException ex)
+        {
+            message = ex.Message;
+            return;
+        }
+
+        int level = town.GetBuilding(type).Level;
+        message = wasBuilt ? $"Your {type} is now level {level}!" : $"You built a {type}!";
     }
 }

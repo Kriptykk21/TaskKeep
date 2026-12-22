@@ -267,3 +267,110 @@ input {
             color: var(--wood);
             background: var(--gold);
         }
+/* Two-line choice buttons */
+.choice {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 4px;
+    line-height: 1.2;
+}
+
+.choice-sub {
+    font-size: 12px;
+    font-weight: 400;
+    opacity: 0.8;
+}
+
+/* Message when a quest gave no gold */
+.reward.none {
+    color: var(--ink);
+    background: var(--parchment-dark);
+    font-weight: 600;
+}
+/* Building cards */
+.buildings {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.building {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+    background: #fffaf0;
+    border: 2px solid var(--parchment-dark);
+    border-radius: 10px;
+}
+
+    .building.built {
+        border-color: var(--gold);
+    }
+
+.building-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.building-name {
+    font-family: Cinzel, Georgia, serif;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.building-level {
+    font-size: 13px;
+    color: var(--ink-soft);
+}
+
+.building-desc {
+    margin: 0;
+    font-size: 14px;
+    color: var(--ink-soft);
+}
+
+/* Level bars */
+.level-pips {
+    display: flex;
+    gap: 6px;
+}
+
+.pip {
+    width: 18px;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--parchment-dark);
+}
+
+    .pip.on {
+        background: var(--gold);
+    }
+
+/* Upgrade button */
+.upgrade {
+    min-height: 44px;
+    font: inherit;
+    font-weight: 700;
+    color: var(--parchment);
+    background: var(--red);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+    .upgrade:disabled {
+        color: var(--ink-soft);
+        background: var(--parchment-dark);
+        cursor: not-allowed;
+    }
+
+.maxed {
+    margin: 0;
+    font-weight: 700;
+    color: var(--gold-text);
+}
