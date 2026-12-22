@@ -1,17 +1,72 @@
-﻿using TaskKeep.Core.Kingdom;
+﻿using System.Text.Json;
+using Microsoft.JSInterop;
+using TaskKeep.Core.Kingdom;
+using TaskKeep.Core.Saving;
 
 namespace TaskKeep.Web.Services;
 
-// Holds the one game that every page shares.
+// Holds the one game that every page shares, and saves it on the device.
 public class GameService
 {
+    private const string SaveKey = "taskkeep-save";
+    private readonly IJSRuntime _js;
+
+    // Blazor gives us IJSRuntime automatically (constructor injection).
+    public GameService(IJSRuntime js)
+    {
+        _js = js;
+    }
+
     public Town? Town { get; private set; }
 
     public bool HasTown => Town is not null;
 
-    public void StartNewGame(string rulerName, RulerTitle title, string townName)
+    public async Task StartNewGameAsync(string rulerName, RulerTitle title, string townName)
     {
-        var ruler = new Ruler(rulerName, title);
-        Town = new Town(townName, ruler);
+        Town = new Town(townName, new Ruler(rulerName, title));
+        await SaveAsync();
+    }
+
+    // Writes the current town into the browser's localStorage as JSON.
+    public async Task SaveAsync()
+    {
+        if (Town is null)
+        {
+            return;
+        }
+
+        string json = JsonSerializer.Serialize(Town.ToSnapshot());
+        await _js.InvokeVoidAsync("localStorage.setItem", SaveKey, json);
+    }
+
+    // Reads the saved town, if there is one.
+    public async Task LoadAsync()
+    {
+        string? json = await _js.InvokeAsync<string?>("localStorage.getItem", SaveKey);
+        if (string.IsNullOrEmpty(json))
+        {
+            return;
+        }
+
+        try
+        {
+            var snapshot = JsonSerializer.Deserialize<TownSnapshot>(json);
+            if (snapshot is not null)
+            {
+                Town = Town.FromSnapshot(snapshot);
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
+        {
+            // A broken save shouldn't crash the app: start fresh instead.
+            Town = null;
+        }
+    }
+
+    // Deletes the save and starts over.
+    public async Task ResetAsync()
+    {
+        Town = null;
+        await _js.InvokeVoidAsync("localStorage.removeItem", SaveKey);
     }
 }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using TaskKeep.Web;
 using TaskKeep.Web.Services;
 
@@ -12,4 +13,9 @@ builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.
 // One shared game for the whole app.
 builder.Services.AddSingleton<GameService>();
 
-await builder.Build().RunAsync();
+var host = builder.Build();
+
+// Load the saved town (if any) before the first page is shown.
+await host.Services.GetRequiredService<GameService>().LoadAsync();
+
+await host.RunAsync();

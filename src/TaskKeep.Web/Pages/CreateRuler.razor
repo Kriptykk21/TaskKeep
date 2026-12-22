@@ -47,7 +47,7 @@
     private RulerTitle selectedTitle = RulerTitle.King;
     private string? errorMessage;
 
-    private void FoundTown()
+    private async Task FoundTown()
     {
         if (string.IsNullOrWhiteSpace(rulerName))
         {
@@ -61,7 +61,7 @@
             return;
         }
 
-        Game.StartNewGame(rulerName, selectedTitle, townName);
+        await Game.StartNewGameAsync(rulerName, selectedTitle, townName);
         Nav.NavigateTo("/");
     }
 }

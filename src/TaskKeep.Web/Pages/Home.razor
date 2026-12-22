@@ -25,11 +25,29 @@
                               OnUpgrade="Upgrade" />
             }
         </div>
+
+        <div class="danger-zone">
+            @if (!confirmReset)
+            {
+                <button type="button" class="link-button" @onclick="() => confirmReset = true">
+                    Start a new kingdom
+                </button>
+            }
+            else
+            {
+                <p>This deletes your town for good. Are you sure?</p>
+                <div class="choices">
+                    <button type="button" class="choice" @onclick="ResetGame">Yes, start over</button>
+                    <button type="button" class="choice" @onclick="() => confirmReset = false">No, keep it</button>
+                </div>
+            }
+        </div>
     </section>
 }
 
 @code {
     private string? message;
+    private bool confirmReset;
 
     protected override void OnInitialized()
     {
@@ -40,7 +58,7 @@
     }
 
     // Called by a BuildingCard when its button is tapped.
-    private void Upgrade(BuildingType type)
+    private async Task Upgrade(BuildingType type)
     {
         var town = Game.Town!;
         bool wasBuilt = town.GetBuilding(type).IsBuilt;
@@ -57,5 +75,13 @@
 
         int level = town.GetBuilding(type).Level;
         message = wasBuilt ? $"Your {type} is now level {level}!" : $"You built a {type}!";
+
+        await Game.SaveAsync();
+    }
+
+    private async Task ResetGame()
+    {
+        await Game.ResetAsync();
+        Nav.NavigateTo("create");
     }
 }

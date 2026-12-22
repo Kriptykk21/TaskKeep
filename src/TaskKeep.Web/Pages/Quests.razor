@@ -75,7 +75,7 @@
         }
     }
 
-    private void AddQuest()
+    private async Task AddQuest()
     {
         if (string.IsNullOrWhiteSpace(newTitle))
         {
@@ -87,10 +87,12 @@
         newTitle = "";
         errorMessage = null;
         rewardMessage = null;
+
+        await Game.SaveAsync();
     }
 
     // Called by a QuestCard when its Done button is tapped.
-    private void CompleteQuest(Quest quest)
+    private async Task CompleteQuest(Quest quest)
     {
         int gold = Game.Town!.CompleteQuest(quest.Id);
         rewardWasGold = gold > 0;
@@ -98,5 +100,7 @@
         rewardMessage = gold > 0
             ? $"Quest complete: +{gold} gold!"
             : $"Quest complete! You've reached today's limit for {quest.Size} quests, so no gold this time. Come back tomorrow!";
+
+        await Game.SaveAsync();
     }
 }
