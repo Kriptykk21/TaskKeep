@@ -1,5 +1,6 @@
 ﻿using TaskKeep.Core.Buildings;
 using TaskKeep.Core.Quests;
+using TaskKeep.Core.Saving;
 
 namespace TaskKeep.Core.Kingdom;
 
@@ -101,5 +102,35 @@ public class Town
 
         Gold -= cost;
         building.Upgrade();
+    }
+
+    // NEW: copy the whole town into save data.
+    public TownSnapshot ToSnapshot() => new(
+        TownSnapshot.CurrentVersion,
+        Name,
+        Ruler.Name,
+        Ruler.Title,
+        Gold,
+        _quests.Select(q => q.ToSnapshot()).ToList(),
+        _buildings.Select(b => b.ToSnapshot()).ToList());
+
+    // NEW: rebuild a whole town from save data.
+    public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
+    {
+        var town = new Town(data.Name, new Ruler(data.RulerName, data.RulerTitle), timeProvider);
+        town.Gold = data.Gold;
+        town._quests.AddRange(data.Quests.Select(Quest.FromSnapshot));
+
+        // Put each saved building in place of the new level-0 one.
+        foreach (var saved in data.Buildings)
+        {
+            int index = town._buildings.FindIndex(b => b.Type == saved.Type);
+            if (index >= 0)
+            {
+                town._buildings[index] = Building.FromSnapshot(saved);
+            }
+        }
+
+        return town;
     }
 }

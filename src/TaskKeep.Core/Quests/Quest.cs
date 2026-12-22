@@ -1,13 +1,15 @@
-﻿namespace TaskKeep.Core.Quests;
+﻿using TaskKeep.Core.Saving;
+
+namespace TaskKeep.Core.Quests;
 
 public class Quest
 {
-    // A unique ID, so we can find this exact quest later (for example when saving).
-    public Guid Id { get; } = Guid.NewGuid();
+    // NEW: "private init" so FromSnapshot can restore a saved ID and date.
+    public Guid Id { get; private init; } = Guid.NewGuid();
 
     public string Title { get; }
     public QuestSize Size { get; }
-    public DateTime CreatedAt { get; } = DateTime.Now;
+    public DateTime CreatedAt { get; private init; } = DateTime.Now;
 
     // Readable by everyone, but only this class can change them.
     public bool IsCompleted { get; private set; }
@@ -49,5 +51,24 @@ public class Quest
         CompletedAt = completedAt ?? DateTime.Now;
         GoldEarned = rewardAllowed ? GoldReward : 0;
         return GoldEarned;
+    }
+
+    // NEW: copy this quest into save data.
+    public QuestSnapshot ToSnapshot() =>
+        new(Id, Title, Size, CreatedAt, IsCompleted, CompletedAt, GoldEarned);
+
+    // NEW: rebuild a quest from save data.
+    public static Quest FromSnapshot(QuestSnapshot data)
+    {
+        var quest = new Quest(data.Title, data.Size)
+        {
+            Id = data.Id,
+            CreatedAt = data.CreatedAt
+        };
+
+        quest.IsCompleted = data.IsCompleted;
+        quest.CompletedAt = data.CompletedAt;
+        quest.GoldEarned = data.GoldEarned;
+        return quest;
     }
 }

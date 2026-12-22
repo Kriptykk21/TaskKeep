@@ -1,4 +1,6 @@
-﻿namespace TaskKeep.Core.Buildings;
+﻿using TaskKeep.Core.Saving;
+
+namespace TaskKeep.Core.Buildings;
 
 public class Building
 {
@@ -45,4 +47,11 @@ public class Building
 
         Level++;
     }
+
+    // NEW: copy this building into save data.
+    public BuildingSnapshot ToSnapshot() => new(Type, Level);
+
+    // NEW: rebuild a building from save data. Clamp keeps broken saves inside 0–5.
+    public static Building FromSnapshot(BuildingSnapshot data) =>
+        new(data.Type) { Level = Math.Clamp(data.Level, 0, MaxLevel) };
 }
