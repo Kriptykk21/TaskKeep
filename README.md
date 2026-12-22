@@ -20,6 +20,7 @@ Complete quests in real life, earn gold, and grow your own kingdom.
 3. **Complete them** to earn gold. Daily limits (1 Big, 2 Medium, 5 Small rewards per day) keep it fair.
 4. **Build and upgrade** your Farm, Tavern, Blacksmith, Market and Castle. Each level costs 1.5× more.
 5. Your kingdom is **saved on your device** and works offline.
+6. **Add photo proof** when completing a quest for +20% bonus gold – your photos are saved with your quests.
 
 ## Tech
 
@@ -31,7 +32,7 @@ C# · .NET 11 · Blazor WebAssembly (PWA) · xUnit · GitHub Actions
 |---|---|
 | `TaskKeep.Core` | All game rules – quests, gold, daily limits, buildings, saving. Plain C#, no UI. |
 | `TaskKeep.Web` | Blazor PWA – screens, components and local storage. |
-| `TaskKeep.Core.Tests` | 53 xUnit tests covering the game rules. |
+| `TaskKeep.Core.Tests` | 62 xUnit tests covering the game rules. |
 
 ### Design decisions
 
@@ -54,7 +55,7 @@ dotnet watch
 
 ## Roadmap
 
-- [ ] Optional photo proof for completed quests, with bonus gold
+- [x] Optional photo proof for completed quests, with bonus gold
 - [ ] Illustrated town and buildings using an art asset pack
 - [ ] Custom ruler avatars
 - [ ] Sign in with Google and cloud saves
