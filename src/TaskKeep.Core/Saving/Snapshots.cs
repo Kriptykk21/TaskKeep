@@ -13,7 +13,8 @@ public record QuestSnapshot(
     DateTime CreatedAt,
     bool IsCompleted,
     DateTime? CompletedAt,
-    int GoldEarned);
+    int GoldEarned,
+    string? ProofPhoto = null);   // NEW in version 2. Old saves don't have it, so it defaults to null.
 
 public record BuildingSnapshot(
     BuildingType Type,
@@ -28,5 +29,6 @@ public record TownSnapshot(
     List<QuestSnapshot> Quests,
     List<BuildingSnapshot> Buildings)
 {
-    public const int CurrentVersion = 1;
+    // Version 1: first release. Version 2: added photo proof on quests.
+    public const int CurrentVersion = 2;
 }

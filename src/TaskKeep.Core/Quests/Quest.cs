@@ -4,7 +4,9 @@ namespace TaskKeep.Core.Quests;
 
 public class Quest
 {
-    // NEW: "private init" so FromSnapshot can restore a saved ID and date.
+    // Photo proof gives 20% extra gold.
+    public const double ProofBonusRate = 0.2;
+
     public Guid Id { get; private init; } = Guid.NewGuid();
 
     public string Title { get; }
@@ -18,6 +20,10 @@ public class Quest
     // The gold this quest actually gave (0 if the daily limit was reached).
     public int GoldEarned { get; private set; }
 
+    // NEW: the photo taken as proof (stored as text), or null if none.
+    public string? ProofPhoto { get; private set; }
+    public bool HasProof => ProofPhoto is not null;
+
     // How much gold this quest is worth, based on its size.
     public int GoldReward => Size switch
     {
@@ -26,6 +32,9 @@ public class Quest
         QuestSize.Big => 50,
         _ => 0
     };
+
+    // NEW: the extra gold for completing with a photo (Small 2, Medium 5, Big 10).
+    public int ProofBonus => (int)Math.Round(GoldReward * ProofBonusRate, MidpointRounding.AwayFromZero);
 
     public Quest(string title, QuestSize size)
     {
@@ -39,8 +48,9 @@ public class Quest
     }
 
     // Marks the quest as done and returns the gold it gives.
-    // rewardAllowed = false means the daily limit was reached, so it gives 0 gold.
-    public int Complete(DateTime? completedAt = null, bool rewardAllowed = true)
+    // rewardAllowed = false means the daily limit was reached: no gold, not even a bonus.
+    // proofPhoto is optional: with a photo, the quest gives bonus gold.
+    public int Complete(DateTime? completedAt = null, bool rewardAllowed = true, string? proofPhoto = null)
     {
         if (IsCompleted)
         {
@@ -49,15 +59,20 @@ public class Quest
 
         IsCompleted = true;
         CompletedAt = completedAt ?? DateTime.Now;
-        GoldEarned = rewardAllowed ? GoldReward : 0;
+        ProofPhoto = string.IsNullOrEmpty(proofPhoto) ? null : proofPhoto;
+
+        GoldEarned = rewardAllowed
+            ? GoldReward + (HasProof ? ProofBonus : 0)
+            : 0;
+
         return GoldEarned;
     }
 
-    // NEW: copy this quest into save data.
+    // Copy this quest into save data.
     public QuestSnapshot ToSnapshot() =>
-        new(Id, Title, Size, CreatedAt, IsCompleted, CompletedAt, GoldEarned);
+        new(Id, Title, Size, CreatedAt, IsCompleted, CompletedAt, GoldEarned, ProofPhoto);
 
-    // NEW: rebuild a quest from save data.
+    // Rebuild a quest from save data.
     public static Quest FromSnapshot(QuestSnapshot data)
     {
         var quest = new Quest(data.Title, data.Size)
@@ -69,6 +84,7 @@ public class Quest
         quest.IsCompleted = data.IsCompleted;
         quest.CompletedAt = data.CompletedAt;
         quest.GoldEarned = data.GoldEarned;
+        quest.ProofPhoto = data.ProofPhoto;
         return quest;
     }
 }

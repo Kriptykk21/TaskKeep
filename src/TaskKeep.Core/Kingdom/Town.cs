@@ -65,13 +65,14 @@ public class Town
         Math.Max(0, DailyLimits.For(size) - RewardedToday(size));
 
     // Completes a quest. Gives gold only if today's limit for its size isn't reached.
-    public int CompleteQuest(Guid questId)
+    // An optional photo as proof adds 20% bonus gold.
+    public int CompleteQuest(Guid questId, string? proofPhoto = null)
     {
         var quest = _quests.FirstOrDefault(q => q.Id == questId)
             ?? throw new ArgumentException("No quest with this ID exists in this town.", nameof(questId));
 
         bool rewardAllowed = RemainingRewardsToday(quest.Size) > 0;
-        int reward = quest.Complete(_time.GetLocalNow().DateTime, rewardAllowed);
+        int reward = quest.Complete(_time.GetLocalNow().DateTime, rewardAllowed, proofPhoto);
         Gold += reward;
         return reward;
     }
