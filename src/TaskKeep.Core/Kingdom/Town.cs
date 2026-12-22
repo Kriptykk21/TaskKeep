@@ -11,6 +11,9 @@ public class Town
     private readonly List<Quest> _quests = new();
     private readonly List<Building> _buildings;
 
+    // The clock. Real time in the app, a fake clock in tests.
+    private readonly TimeProvider _time;
+
     public string Name { get; }
     public Ruler Ruler { get; }
     public int Gold { get; private set; }
@@ -25,7 +28,9 @@ public class Town
     // For example "Queen Aura of Emberhold".
     public string FullTitle => $"{Ruler.DisplayName} of {Name}";
 
-    public Town(string name, Ruler ruler)
+    private DateTime Today => _time.GetLocalNow().Date;
+
+    public Town(string name, Ruler ruler, TimeProvider? timeProvider = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -35,6 +40,7 @@ public class Town
         Name = name.Trim();
         Ruler = ruler ?? throw new ArgumentNullException(nameof(ruler));
         Gold = StartingGold;
+        _time = timeProvider ?? TimeProvider.System;
 
         // Create one building of every type, all at level 0 (not built yet).
         _buildings = Enum.GetValues<BuildingType>()
@@ -49,13 +55,22 @@ public class Town
         return quest;
     }
 
-    // Completes a quest and adds its gold. Returns the gold earned.
+    // How many quests of this size have given gold today.
+    public int RewardedToday(QuestSize size) =>
+        _quests.Count(q => q.Size == size && q.GoldEarned > 0 && q.CompletedAt?.Date == Today);
+
+    // How many more quests of this size can still give gold today.
+    public int RemainingRewardsToday(QuestSize size) =>
+        Math.Max(0, DailyLimits.For(size) - RewardedToday(size));
+
+    // Completes a quest. Gives gold only if today's limit for its size isn't reached.
     public int CompleteQuest(Guid questId)
     {
         var quest = _quests.FirstOrDefault(q => q.Id == questId)
             ?? throw new ArgumentException("No quest with this ID exists in this town.", nameof(questId));
 
-        int reward = quest.Complete();
+        bool rewardAllowed = RemainingRewardsToday(quest.Size) > 0;
+        int reward = quest.Complete(_time.GetLocalNow().DateTime, rewardAllowed);
         Gold += reward;
         return reward;
     }

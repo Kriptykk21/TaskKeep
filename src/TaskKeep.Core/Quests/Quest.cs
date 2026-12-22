@@ -13,6 +13,9 @@ public class Quest
     public bool IsCompleted { get; private set; }
     public DateTime? CompletedAt { get; private set; }
 
+    // The gold this quest actually gave (0 if the daily limit was reached).
+    public int GoldEarned { get; private set; }
+
     // How much gold this quest is worth, based on its size.
     public int GoldReward => Size switch
     {
@@ -34,7 +37,8 @@ public class Quest
     }
 
     // Marks the quest as done and returns the gold it gives.
-    public int Complete()
+    // rewardAllowed = false means the daily limit was reached, so it gives 0 gold.
+    public int Complete(DateTime? completedAt = null, bool rewardAllowed = true)
     {
         if (IsCompleted)
         {
@@ -42,7 +46,8 @@ public class Quest
         }
 
         IsCompleted = true;
-        CompletedAt = DateTime.Now;
-        return GoldReward;
+        CompletedAt = completedAt ?? DateTime.Now;
+        GoldEarned = rewardAllowed ? GoldReward : 0;
+        return GoldEarned;
     }
 }
