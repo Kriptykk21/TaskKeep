@@ -298,8 +298,8 @@ input {
 
 .building {
     display: flex;
-    flex-direction: column;
-    gap: 8px;
+    align-items: center;
+    gap: 1rem;
     padding: 14px;
     background: #fffaf0;
     border: 2px solid var(--parchment-dark);
@@ -347,7 +347,7 @@ input {
     background: var(--parchment-dark);
 }
 
-    .pip.on {
+    .pip.filled {
         background: var(--gold);
     }
 
@@ -458,12 +458,6 @@ input {
     margin: 0;
 }
 /* ---------- Building art ---------- */
-.building {
-    display: flex;
-    gap: 1rem;
-    align-items: center;
-}
-
 .building-art {
     flex: 0 0 110px;
     display: flex;
@@ -497,4 +491,120 @@ input {
     text-align: center;
     font-size: 0.75rem;
     opacity: 0.6;
+}
+/* ---------- Town scene ---------- */
+.town-scene {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2560 / 2256;
+    margin: 0.5rem 0 1.5rem;
+}
+
+.town-ground {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.town-building {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    pointer-events: none;
+}
+
+    .town-building.ghost {
+        filter: grayscale(1);
+        opacity: 0.35;
+    }
+
+.plot-hit {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    aspect-ratio: 1 / 1.1;
+    background: transparent;
+    border: none;
+    border-radius: 40%;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+    .plot-hit:focus-visible {
+        outline: 2px solid var(--gold);
+    }
+
+/* ---------- Building sheet (slide-up panel) ---------- */
+.sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 12, 6, 0.45);
+    z-index: 1000;
+    animation: sheet-fade 0.2s ease-out;
+}
+
+.sheet {
+    position: fixed;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: min(100%, 480px);
+    background: var(--parchment);
+    border-top: 3px solid var(--gold);
+    border-radius: 16px 16px 0 0;
+    padding: 1.5rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+    max-height: 85vh;
+    overflow-y: auto;
+    z-index: 1001;
+    animation: sheet-up 0.25s ease-out;
+}
+
+.sheet-close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.75rem;
+    background: none;
+    border: none;
+    font-size: 1.25rem;
+    color: var(--wood);
+    cursor: pointer;
+}
+
+.building .btn {
+    margin-top: 0.75rem;
+    min-height: 44px;
+    padding: 0 16px;
+    font: inherit;
+    font-weight: 700;
+    color: var(--parchment);
+    background: var(--red);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+    .building .btn:disabled {
+        color: var(--ink-soft);
+        background: var(--parchment-dark);
+        cursor: not-allowed;
+    }
+
+@keyframes sheet-up {
+    from {
+        transform: translate(-50%, 100%);
+    }
+
+    to {
+        transform: translate(-50%, 0);
+    }
+}
+
+@keyframes sheet-fade {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
 }

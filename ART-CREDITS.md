@@ -19,7 +19,8 @@ The licence allows changes as long as they are credited and documented. These ar
    - Level 3: market stand + bread
    - Level 4: market stand + bread, plus a market table with apples
    - Level 5: the same as level 4, plus a second market table with fish
-5. No colours, outlines or shapes of the original art were changed.
+5. **Town ground (`town-ground.webp`)** is one combined image made from pack tiles: a 5 x 5 island of grass tiles, one pond tile and stone path pieces, scaled down to 1200 px wide.
+6. No colours, outlines or shapes of the original art were changed.
 
 ### Which pack image is used for each level
 

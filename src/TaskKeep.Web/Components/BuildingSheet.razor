@@ -1,0 +1,23 @@
+﻿@* A panel that slides up from the bottom and shows one building's card. *@
+
+<div class="sheet-backdrop" @onclick="() => OnClose.InvokeAsync()"></div>
+
+<div class="sheet" role="dialog" aria-label="@Building.Type">
+    <button type="button" class="sheet-close" aria-label="Close"
+            @onclick="() => OnClose.InvokeAsync()">
+        ✕
+    </button>
+
+    <BuildingCard Building="Building"
+                  Gold="Gold"
+                  CanUpgrade="CanUpgrade"
+                  OnUpgrade="OnUpgrade" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Building Building { get; set; } = default!;
+    [Parameter] public int Gold { get; set; }
+    [Parameter] public bool CanUpgrade { get; set; }
+    [Parameter] public EventCallback<Building> OnUpgrade { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+}

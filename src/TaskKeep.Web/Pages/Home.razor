@@ -15,16 +15,16 @@
             <p class="reward">@message</p>
         }
 
-        <h2>Buildings</h2>
-        <div class="buildings">
-            @foreach (var building in town.Buildings)
-            {
-                <BuildingCard Building="building"
-                              Gold="town.Gold"
-                              CanUpgrade="town.CanUpgrade(building.Type)"
-                              OnUpgrade="b => Upgrade(b.Type)" />
-            }
-        </div>
+        <TownScene Buildings="town.Buildings" OnSelect="SelectBuilding" />
+
+        @if (selected is not null)
+        {
+            <BuildingSheet Building="selected"
+                           Gold="town.Gold"
+                           CanUpgrade="town.CanUpgrade(selected.Type)"
+                           OnUpgrade="b => Upgrade(b.Type)"
+                           OnClose="CloseSheet" />
+        }
 
         <div class="danger-zone">
             @if (!confirmReset)
@@ -42,14 +42,17 @@
                 </div>
             }
         </div>
+
         <ArtCredit />
     </section>
-
 }
 
 @code {
     private string? message;
     private bool confirmReset;
+
+    // The building whose panel is open. null = no panel.
+    private Building? selected;
 
     protected override void OnInitialized()
     {
@@ -59,7 +62,20 @@
         }
     }
 
-    // Called by a BuildingCard when its button is tapped.
+    // Called by TownScene when a plot is tapped.
+    private void SelectBuilding(Building building)
+    {
+        selected = building;
+        message = null;
+    }
+
+    // Called by the panel's ✕ button or the dark backdrop.
+    private void CloseSheet()
+    {
+        selected = null;
+    }
+
+    // Called by the BuildingCard inside the panel when its button is tapped.
     private async Task Upgrade(BuildingType type)
     {
         var town = Game.Town!;
@@ -83,6 +99,7 @@
 
     private async Task ResetGame()
     {
+        selected = null;
         await Game.ResetAsync();
         Nav.NavigateTo("create");
     }

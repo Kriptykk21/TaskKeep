@@ -7,10 +7,11 @@
     <title>TaskKeep</title>
     <base href="/" />
     <script>
-                    // On GitHub Pages the app lives under /TaskKeep/, locally it lives at /.
-                    if (location.hostname.endsWith("github.io")) {
-                        document.querySelector("base").href = "/TaskKeep/";
-                    }
+                // On GitHub Pages the app lives under /TaskKeep/, locally it lives at /.
+                const baseTag = document.querySelector("base");
+                if (baseTag && location.hostname.endsWith("github.io")) {
+                    baseTag.href = "/TaskKeep/";
+                }
     </script>
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="css/app.css" />
