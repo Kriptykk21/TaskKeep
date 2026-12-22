@@ -7,10 +7,10 @@
     <title>TaskKeep</title>
     <base href="/" />
     <script>
-            // On GitHub Pages the app lives under /TaskKeep/, locally it lives at /.
-            if (location.hostname.endsWith("github.io")) {
-                document.querySelector("base").href = "/TaskKeep/";
-            }
+                    // On GitHub Pages the app lives under /TaskKeep/, locally it lives at /.
+                    if (location.hostname.endsWith("github.io")) {
+                        document.querySelector("base").href = "/TaskKeep/";
+                    }
     </script>
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="css/app.css" />
@@ -20,8 +20,7 @@
     <link rel="icon" type="image/png" href="favicon.png" />
     <link href="TaskKeep.Web.styles.css" rel="stylesheet" />
     <link href="manifest.webmanifest" rel="manifest" />
-    <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
-    <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
     <script type="importmap"></script>
 </head>
 
@@ -42,3 +41,5 @@
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
     <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
 </body>
+
+</html>
