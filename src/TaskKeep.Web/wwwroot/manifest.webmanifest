@@ -1,11 +1,11 @@
 {
-  "name": "TaskKeep.Web",
-  "short_name": "TaskKeep.Web",
+  "name": "TaskKeep",
+  "short_name": "TaskKeep",
   "id": "./",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#03173d",
+  "background_color": "#2a1b12",
+  "theme_color": "#2a1b12",
   "prefer_related_applications": false,
   "icons": [
     {
