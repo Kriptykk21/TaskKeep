@@ -1,7 +1,24 @@
 ﻿@page "/"
+@inject GameService Game
+@inject NavigationManager Nav
 
-<PageTitle>Home</PageTitle>
+<PageTitle>TaskKeep</PageTitle>
 
-<h1>Hello, world!</h1>
+@if (Game.Town is { } town)
+{
+    <section class="panel">
+        <h1>@town.FullTitle</h1>
+        <p class="gold">Gold: @town.Gold</p>
+        <p>Your town has been founded. Quests and buildings come next.</p>
+    </section>
+}
 
-Welcome to your new app.
+@code {
+    protected override void OnInitialized()
+    {
+        if (!Game.HasTown)
+        {
+            Nav.NavigateTo("create");
+        }
+    }
+}

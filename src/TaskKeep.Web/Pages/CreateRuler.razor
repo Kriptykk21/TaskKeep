@@ -1,0 +1,67 @@
+﻿@page "/create"
+@inject GameService Game
+@inject NavigationManager Nav
+
+<PageTitle>Create your ruler – TaskKeep</PageTitle>
+
+<section class="panel">
+    <h1>Create your ruler</h1>
+    <p class="lead">Every great kingdom starts with a ruler. Who are you?</p>
+
+    <label for="ruler-name">Your name</label>
+    <input id="ruler-name" @bind="rulerName" @bind:event="oninput" placeholder="e.g. Misi" maxlength="30" />
+
+    <span class="label">Your title</span>
+    <div class="choices">
+        @foreach (var title in Enum.GetValues<RulerTitle>())
+        {
+            <button type="button"
+                    class="choice @(title == selectedTitle ? "selected" : "")"
+                    @onclick="() => selectedTitle = title">
+                @title
+            </button>
+        }
+    </div>
+
+    <label for="town-name">Name your town</label>
+    <input id="town-name" @bind="townName" @bind:event="oninput" placeholder="e.g. Emberhold" maxlength="30" />
+
+    @if (!string.IsNullOrWhiteSpace(rulerName) && !string.IsNullOrWhiteSpace(townName))
+    {
+        <p class="preview">
+            You will rule as <strong>@selectedTitle @rulerName.Trim() of @townName.Trim()</strong>
+        </p>
+    }
+
+    @if (errorMessage is not null)
+    {
+        <p class="error">@errorMessage</p>
+    }
+
+    <button type="button" class="primary" @onclick="FoundTown">Found my town</button>
+</section>
+
+@code {
+    private string rulerName = "";
+    private string townName = "";
+    private RulerTitle selectedTitle = RulerTitle.King;
+    private string? errorMessage;
+
+    private void FoundTown()
+    {
+        if (string.IsNullOrWhiteSpace(rulerName))
+        {
+            errorMessage = "Your ruler needs a name.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(townName))
+        {
+            errorMessage = "Your town needs a name.";
+            return;
+        }
+
+        Game.StartNewGame(rulerName, selectedTitle, townName);
+        Nav.NavigateTo("/");
+    }
+}
