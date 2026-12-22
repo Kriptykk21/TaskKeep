@@ -14,11 +14,14 @@ public record QuestSnapshot(
     bool IsCompleted,
     DateTime? CompletedAt,
     int GoldEarned,
-    string? ProofPhoto = null);   // NEW in version 2. Old saves don't have it, so it defaults to null.
+    string? ProofPhoto = null);   // Version 2. Old saves don't have it, so it defaults to null.
 
 public record BuildingSnapshot(
     BuildingType Type,
-    int Level);
+    int Level,
+    Guid Id = default,            // Version 3. Old saves don't have it → a new ID is made when loading.
+    int X = -1,                   // Version 3. -1 means "no position saved" →
+    int Y = -1);                  //            the town finds a free tile when loading.
 
 public record TownSnapshot(
     int Version,
@@ -29,6 +32,8 @@ public record TownSnapshot(
     List<QuestSnapshot> Quests,
     List<BuildingSnapshot> Buildings)
 {
-    // Version 1: first release. Version 2: added photo proof on quests.
-    public const int CurrentVersion = 2;
+    // Version 1: first release.
+    // Version 2: added photo proof on quests.
+    // Version 3: buildings have an ID and a position on the map; several of each type allowed.
+    public const int CurrentVersion = 3;
 }

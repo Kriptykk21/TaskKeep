@@ -1,22 +1,34 @@
-﻿using TaskKeep.Core.Saving;
+﻿using TaskKeep.Core.Map;
+using TaskKeep.Core.Saving;
 
 namespace TaskKeep.Core.Buildings;
 
+/// <summary>
+/// One building standing on the town map. A building only exists once it is built,
+/// so it always has a level from 1 to 5 and a position.
+/// </summary>
 public class Building
 {
     public const int MaxLevel = 5;
     private const double CostGrowth = 1.5;
 
+    // Every building gets its own ID, so two Farms can be told apart.
+    public Guid Id { get; private init; } = Guid.NewGuid();
+
     public BuildingType Type { get; }
 
-    // 0 = not built yet, 1–5 = built.
-    public int Level { get; private set; }
+    // 1–5. Level 1 means "just built".
+    public int Level { get; private set; } = 1;
 
-    public bool IsBuilt => Level > 0;
+    // Where the building stands on the map.
+    public GridPosition Position { get; private set; }
+
     public bool IsMaxLevel => Level >= MaxLevel;
 
-    // The cost of the first level, depending on the building type.
-    public int BaseCost => Type switch
+    public int BaseCost => BaseCostFor(Type);
+
+    // What the first copy of a building type costs to build.
+    public static int BaseCostFor(BuildingType type) => type switch
     {
         BuildingType.Farm => 30,
         BuildingType.Tavern => 50,
@@ -27,14 +39,15 @@ public class Building
     };
 
     // What the next upgrade costs, or null if the building is already at max level.
+    // Level 1 → 2 costs base × 1.5, level 2 → 3 costs base × 1.5², and so on.
     public int? NextUpgradeCost => IsMaxLevel
         ? null
         : (int)Math.Round(BaseCost * Math.Pow(CostGrowth, Level), MidpointRounding.AwayFromZero);
 
-    public Building(BuildingType type)
+    public Building(BuildingType type, GridPosition position)
     {
         Type = type;
-        Level = 0;
+        Position = position;
     }
 
     // Raises the level by one. Paying for it is the Town's job, not the Building's.
@@ -48,10 +61,21 @@ public class Building
         Level++;
     }
 
-    // NEW: copy this building into save data.
-    public BuildingSnapshot ToSnapshot() => new(Type, Level);
+    // Moves the building. Checking that the new tile is free is the Town's job.
+    public void MoveTo(GridPosition position)
+    {
+        Position = position;
+    }
 
-    // NEW: rebuild a building from save data. Clamp keeps broken saves inside 0–5.
+    // Copy this building into save data.
+    public BuildingSnapshot ToSnapshot() => new(Type, Level, Id, Position.X, Position.Y);
+
+    // Rebuild a building from save data. Clamp keeps broken saves inside 1–5.
+    // The Town checks afterwards that the position is really free.
     public static Building FromSnapshot(BuildingSnapshot data) =>
-        new(data.Type) { Level = Math.Clamp(data.Level, 0, MaxLevel) };
+        new(data.Type, new GridPosition(data.X, data.Y))
+        {
+            Id = data.Id == Guid.Empty ? Guid.NewGuid() : data.Id,
+            Level = Math.Clamp(data.Level, 1, MaxLevel)
+        };
 }

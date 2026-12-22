@@ -1,18 +1,46 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
+@using Microsoft.AspNetCore.Components.Routing
 @inject GameService Game
+@inject NavigationManager Nav
 
 <div class="app">
-    <header class="app-header">TaskKeep</header>
+    @* The town screen is full screen, so it has no header. Every other page does. *@
+    @if (!IsHome)
+    {
+        <header class="app-header">
+            @if (Game.HasTown)
+            {
+                <a class="back-link" href="">← Town</a>
+            }
+            <span>TaskKeep</span>
+        </header>
+    }
 
     <main class="app-main">
         @Body
     </main>
-
-    @if (Game.HasTown)
-    {
-        <nav class="tab-bar">
-            <NavLink href="" Match="NavLinkMatch.All">Town</NavLink>
-            <NavLink href="quests">Quests</NavLink>
-        </nav>
-    }
 </div>
+
+@code {
+    // True on the town screen (the start page, address "").
+    private bool IsHome => Nav.ToBaseRelativePath(Nav.Uri) == "";
+
+    // The layout stays on screen while pages change, so it has to listen for navigation
+    // to know when to show or hide the back link.
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        StateHasChanged();
+    }
+
+    // Stop listening when the layout is removed, so we don't leak memory.
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

@@ -1,0 +1,56 @@
+﻿@* A panel that slides up from the bottom and lists every building type you can build. *@
+
+<div class="sheet-backdrop" @onclick="() => OnClose.InvokeAsync()"></div>
+
+<div class="sheet" role="dialog" aria-label="Build">
+    <button type="button" class="sheet-close" aria-label="Close"
+            @onclick="() => OnClose.InvokeAsync()">
+        ✕
+    </button>
+
+    <h2 class="sheet-title">Build</h2>
+
+    @if (!Town.FreePositions().Any())
+    {
+        <p class="empty">Your town is full. Move or upgrade buildings instead.</p>
+    }
+    else
+    {
+        <div class="build-list">
+            @foreach (var type in Enum.GetValues<BuildingType>())
+            {
+                var cost = Town.BuildCost(type);
+
+                <button type="button"
+                        class="build-option"
+                        disabled="@(!Town.CanAfford(type))"
+                        @onclick="() => OnPick.InvokeAsync(type)">
+                    <span class="build-pic">
+                        @if (!missingImages.Contains(type))
+                        {
+                            <img src="@ImagePath(type)" alt=""
+                                 @onerror="() => missingImages.Add(type)" />
+                        }
+                    </span>
+                    <span class="build-name">@type</span>
+                    <span class="build-owned">You own @Town.CountOf(type)</span>
+                    <span class="build-cost">🪙 @cost</span>
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Town Town { get; set; } = default!;
+
+    // Called with the type the player picked.
+    [Parameter] public EventCallback<BuildingType> OnPick { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private readonly HashSet<BuildingType> missingImages = new();
+
+    // Every type shows its level-1 picture in the menu.
+    private static string ImagePath(BuildingType type) =>
+        $"images/buildings/{type.ToString().ToLowerInvariant()}-1.webp";
+}

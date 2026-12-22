@@ -1,67 +1,174 @@
 ﻿@using System.Globalization
-@* The town view: one ground picture with the buildings placed on fixed plots. Tap a plot to select it. *@
+@using TaskKeep.Core.Map
+@* The town view. A grass pattern fills the whole screen; the 8 × 8 town land sits in the middle,
+   with the pond, the buildings and (in placement mode) the free tiles drawn on top. *@
 
-<div class="town-scene">
-    @if (!groundMissing)
-    {
-        <img class="town-ground"
-             src="images/buildings/town-ground.webp"
-             alt="Your town"
-             @onerror="() => groundMissing = true" />
-    }
+<div class="town-field" style="@FieldStyle">
+    <div class="town-scene" style="@SceneStyle">
+        @* 1. A soft lighter diamond that shows where your land is. *@
+        <div class="town-land" style="@LandStyle"></div>
 
-    @foreach (var building in Buildings.OrderBy(b => Plots[b.Type].Y))
-    {
-        var plot = Plots[building.Type];
-
-        @if (!missing.Contains(building.Type))
+        @* 2. Water tiles (the pond). Grass needs no pictures: the background pattern is the grass. *@
+        @foreach (var position in WaterTiles)
         {
-            <img class="town-building @(building.IsBuilt ? "" : "ghost")"
-                 style="@PlotStyle(plot, BuildingWidth)"
-                 src="@ImagePath(building)"
-                 alt=""
-                 @onerror="() => missing.Add(building.Type)" />
+            @if (waterMissing)
+            {
+                <div class="tile-fallback water" style="@TileFaceStyle(position)"></div>
+            }
+            else
+            {
+                <img class="town-tile"
+                     src="images/buildings/tile-water.webp"
+                     style="@TileStyle(position)"
+                     alt=""
+                     @onerror="() => waterMissing = true" />
+            }
         }
-    }
 
-    @* Invisible tap zones, one per plot. Added after the pictures so they are on top. *@
-    @foreach (var building in Buildings)
-    {
-        <button type="button"
-                class="plot-hit"
-                style="@PlotStyle(Plots[building.Type], HitWidth)"
-                aria-label="@building.Type"
-                @onclick="() => OnSelect.InvokeAsync(building)"></button>
-    }
+        @* 3. The buildings, back to front, so the front ones overlap the back ones. *@
+        @foreach (var building in BuildingsBackToFront)
+        {
+            @if (missingImages.Contains(building.Id))
+            {
+                @* Fallback when the building picture isn't available: a small name tag. *@
+                <div class="building-label" style="@LabelStyle(building.Position)">
+                    @building.Type @building.Level
+                </div>
+            }
+            else
+            {
+                <img class="town-building"
+                     src="@BuildingImage(building)"
+                     style="@BuildingStyle(building.Position)"
+                     alt=""
+                     @onerror="() => missingImages.Add(building.Id)" />
+            }
+        }
+
+        @if (Placing)
+        {
+            @* 4a. Placement mode: every free tile lights up and can be tapped. *@
+            @foreach (var position in Town.FreePositions())
+            {
+                <button type="button"
+                        class="tile-pick"
+                        style="@TileFaceStyle(position)"
+                        aria-label="Tile @position.X, @position.Y"
+                        @onclick="() => OnTileSelected.InvokeAsync(position)"></button>
+            }
+        }
+        else
+        {
+            @* 4b. Normal mode: invisible tap zones over each building, on top of everything. *@
+            @foreach (var building in BuildingsBackToFront)
+            {
+                <button type="button"
+                        class="building-hit"
+                        style="@HitStyle(building.Position)"
+                        aria-label="@building.Type level @building.Level"
+                        @onclick="() => OnSelect.InvokeAsync(building)"></button>
+            }
+        }
+    </div>
 </div>
 
 @code {
-    [Parameter, EditorRequired] public IEnumerable<Building> Buildings { get; set; } = default!;
+    [Parameter, EditorRequired] public Town Town { get; set; } = default!;
     [Parameter] public EventCallback<Building> OnSelect { get; set; }
 
-    // Where each building stands, in % of the town picture (X from the left, Y from the top).
-    // The Y value is where the bottom of the building touches the ground.
-    private static readonly Dictionary<BuildingType, (double X, double Y)> Plots = new()
+    // Placement mode: free tiles light up, and tapping one calls OnTileSelected.
+    [Parameter] public bool Placing { get; set; }
+    [Parameter] public EventCallback<GridPosition> OnTileSelected { get; set; }
+
+    // ---------- Layout ----------
+    // All sizes are in "pack pixels": the size of the original Penzilla pictures.
+    // One tile picture is 512 × 512. Its top diamond is 512 wide and 256 high, starting 68 px from the top.
+    private const double TileSize = 512;
+    private const double HalfWidth = 256;      // one step in X or Y moves a tile half a tile sideways…
+    private const double HalfHeight = 128;     // …and a quarter tile down
+    private const double FaceTop = 68;         // where the top diamond starts inside the tile picture
+    private const double FaceHeight = 256;
+    private const double Headroom = 660;       // space above the land so a tall Castle at the back isn't cut off
+    private const double BuildingWidth = 1000; // width of one building picture, in pack pixels
+    private const double BuildingFoot = 300;   // where a building's bottom touches its tile, from the tile's top
+
+    private int Size => Town.Map.Size;
+    private double SceneWidth => Size * TileSize;
+    private double SceneHeight => Headroom + (2 * Size - 2) * HalfHeight + TileSize;
+
+    // Top-left corner of a tile picture. X goes down-right, Y goes down-left.
+    private double TileLeft(GridPosition p) => (Size - 1) * HalfWidth + (p.X - p.Y) * HalfWidth;
+    private double TileTop(GridPosition p) => Headroom + (p.X + p.Y) * HalfHeight;
+
+    private IEnumerable<GridPosition> WaterTiles =>
+        Town.Map.AllPositions().Where(p => Town.Map.TerrainAt(p) == Terrain.Water);
+
+    // Buildings with a smaller X + Y are further back, so they are drawn first.
+    private IEnumerable<Building> BuildingsBackToFront =>
+        Town.Buildings.OrderBy(b => b.Position.X + b.Position.Y);
+
+    // ---------- Pictures ----------
+    private bool waterMissing;
+    private readonly HashSet<Guid> missingImages = new();
+
+    private static string BuildingImage(Building b) =>
+        $"images/buildings/{b.Type.ToString().ToLowerInvariant()}-{b.Level}.webp";
+
+    // ---------- Styles ----------
+
+    // These numbers go to the CSS, which uses them to size the land and line the grass pattern up with it.
+    //   --tiles:    how many tiles across
+    //   --ratio:    scene height ÷ scene width
+    //   --face-top: where the top corner of the land is, as a part of the scene width
+    private string FieldStyle => Css(
+        $"--tiles: {Size}; --ratio: {Num(SceneHeight / SceneWidth)}; --face-top: {Num((Headroom + FaceTop) / SceneWidth)};");
+
+    private string SceneStyle => Css($"aspect-ratio: {SceneWidth} / {SceneHeight};");
+
+    // The land diamond: from the top corner of tile (0,0) to the bottom corner of the last tile.
+    private string LandStyle
     {
-        [BuildingType.Castle] = (50.00, 44.33),
-        [BuildingType.Blacksmith] = (30.00, 55.67),
-        [BuildingType.Tavern] = (70.00, 55.67),
-        [BuildingType.Farm] = (30.00, 78.37),
-        [BuildingType.Market] = (70.00, 78.37),
-    };
+        get
+        {
+            double top = Headroom + FaceTop;
+            double side = Headroom + (Size - 1) * HalfHeight + FaceTop + FaceHeight / 2;
+            double bottom = Headroom + (2 * Size - 2) * HalfHeight + FaceTop + FaceHeight;
 
-    // Width of one building picture and of one tap zone, in % of the town picture.
-    private const double BuildingWidth = 39.06;
-    private const double HitWidth = 18;
+            return $"clip-path: polygon(50% {Pct(top, SceneHeight)}%, 100% {Pct(side, SceneHeight)}%, " +
+                   $"50% {Pct(bottom, SceneHeight)}%, 0% {Pct(side, SceneHeight)}%);";
+        }
+    }
 
-    private bool groundMissing;
-    private readonly HashSet<BuildingType> missing = new();
+    private string TileStyle(GridPosition p) =>
+        Box(TileLeft(p), TileTop(p), TileSize);
 
-    private static string ImagePath(Building b) =>
-        $"images/buildings/{b.Type.ToString().ToLowerInvariant()}-{Math.Max(b.Level, 1)}.webp";
+    private string TileFaceStyle(GridPosition p) =>
+        Box(TileLeft(p), TileTop(p) + FaceTop, TileSize, FaceHeight);
 
-    // InvariantCulture makes sure numbers use a dot (44.33), not a comma (44,33), which CSS needs.
-    private static string PlotStyle((double X, double Y) plot, double width) =>
-        string.Create(CultureInfo.InvariantCulture,
-            $"left: {plot.X}%; top: {plot.Y}%; width: {width}%;");
+    // Buildings are positioned by their bottom centre (see translate(-50%, -100%) in the CSS).
+    private string BuildingStyle(GridPosition p) =>
+        Box(TileLeft(p) + HalfWidth, TileTop(p) + BuildingFoot, BuildingWidth);
+
+    private string LabelStyle(GridPosition p) =>
+        Box(TileLeft(p) + HalfWidth, TileTop(p) + BuildingFoot, null);
+
+    // The tap zone covers the lower body of the building, about one tile wide.
+    private string HitStyle(GridPosition p) =>
+        Box(TileLeft(p) + HalfWidth, TileTop(p) + FaceTop + FaceHeight, TileSize * 0.8, TileSize * 1.1);
+
+    // Turns pack pixels into % of the scene. Width % is of the scene width, height % of the scene height.
+    private string Box(double left, double top, double? width, double? height = null)
+    {
+        var style = $"left: {Pct(left, SceneWidth)}%; top: {Pct(top, SceneHeight)}%;";
+        if (width is double w) style += $" width: {Pct(w, SceneWidth)}%;";
+        if (height is double h) style += $" height: {Pct(h, SceneHeight)}%;";
+        return style;
+    }
+
+    // InvariantCulture makes sure numbers use a dot (12.5), not a comma (12,5), which CSS needs.
+    private static string Pct(double value, double total) => Num(value / total * 100);
+
+    private static string Num(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
+
+    private static string Css(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

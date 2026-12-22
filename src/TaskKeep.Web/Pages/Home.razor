@@ -1,4 +1,5 @@
 ﻿@page "/"
+@using TaskKeep.Core.Map
 @inject GameService Game
 @inject NavigationManager Nav
 
@@ -6,44 +7,103 @@
 
 @if (Game.Town is { } town)
 {
-    <section class="panel">
-        <h1>@town.FullTitle</h1>
-        <p class="gold">Gold: @town.Gold</p>
+    var activeQuests = town.ActiveQuests.Count();
 
-        @if (message is not null)
+    <section class="town-page">
+        @* Top banner: title and gold *@
+        <div class="hud">
+            <button type="button" class="hud-settings" aria-label="Kingdom settings" @onclick="OpenSettings">⚙</button>
+            <div class="hud-title">@town.FullTitle</div>
+            <div class="hud-gold">🪙 @town.Gold</div>
+        </div>
+
+        @* Placement mode: a bar that says what you're placing, with a Cancel button *@
+        @if (IsPlacing)
         {
-            <p class="reward">@message</p>
+            <div class="placement-bar">
+                <span>@PlacementText(town)</span>
+                <button type="button" @onclick="CancelPlacing">Cancel</button>
+            </div>
+        }
+        else if (message is not null && selected is null)
+        {
+            <p class="toast">@message</p>
         }
 
-        <TownScene Buildings="town.Buildings" OnSelect="SelectBuilding" />
+        <TownScene Town="town"
+                   OnSelect="SelectBuilding"
+                   Placing="IsPlacing"
+                   OnTileSelected="PlaceOnTile" />
 
         @if (selected is not null)
         {
             <BuildingSheet Building="selected"
                            Gold="town.Gold"
-                           CanUpgrade="town.CanUpgrade(selected.Type)"
-                           OnUpgrade="b => Upgrade(b.Type)"
+                           CanUpgrade="town.CanUpgrade(selected.Id)"
+                           Message="message"
+                           OnUpgrade="b => Upgrade(b.Id)"
+                           OnMove="StartMove"
                            OnClose="CloseSheet" />
         }
 
-        <div class="danger-zone">
-            @if (!confirmReset)
-            {
-                <button type="button" class="link-button" @onclick="() => confirmReset = true">
-                    Start a new kingdom
-                </button>
-            }
-            else
-            {
-                <p>This deletes your town for good. Are you sure?</p>
-                <div class="choices">
-                    <button type="button" class="choice" @onclick="ResetGame">Yes, start over</button>
-                    <button type="button" class="choice" @onclick="() => confirmReset = false">No, keep it</button>
-                </div>
-            }
-        </div>
+        @if (buildMenuOpen)
+        {
+            <BuildMenu Town="town"
+                       OnPick="PickBuilding"
+                       OnClose="() => buildMenuOpen = false" />
+        }
 
-        <ArtCredit />
+        @* Floating buttons, hidden while placing so they don't cover tiles *@
+        @if (!IsPlacing)
+        {
+            <button type="button" class="fab fab-left" @onclick="OpenBuildMenu">
+                <span class="fab-icon">🔨</span>
+                <span>Build</span>
+            </button>
+
+            <a class="fab" href="quests" aria-label="Quests (@activeQuests active)">
+                <span class="fab-icon">📜</span>
+                <span>Quests</span>
+                @if (activeQuests > 0)
+                {
+                    <span class="badge">@activeQuests</span>
+                }
+            </a>
+        }
+
+        @* Settings panel (opened with ⚙): starting over and the art credit *@
+        @if (settingsOpen)
+        {
+            <div class="sheet-backdrop" @onclick="CloseSettings"></div>
+            <div class="sheet" role="dialog" aria-label="Kingdom settings">
+                <button type="button" class="sheet-close" aria-label="Close" @onclick="CloseSettings">✕</button>
+                <h2 class="sheet-title">Kingdom</h2>
+
+                <div class="danger-zone">
+                    @if (!confirmReset)
+                    {
+                        <button type="button" class="link-button" @onclick="() => confirmReset = true">
+                            Start a new kingdom
+                        </button>
+                    }
+                    else
+                    {
+                        <p>This deletes your town for good. Are you sure?</p>
+                        <div class="choices">
+                            <button type="button" class="choice" @onclick="ResetGame">Yes, start over</button>
+                            <button type="button" class="choice" @onclick="() => confirmReset = false">No, keep it</button>
+                        </div>
+                    }
+                </div>
+
+                <ArtCredit />
+            </div>
+        }
+
+        @* The credit stays visible on the town screen too, small at the bottom *@
+        <div class="credit-corner">
+            <ArtCredit />
+        </div>
     </section>
 }
 
@@ -54,6 +114,17 @@
     // The building whose panel is open. null = no panel.
     private Building? selected;
 
+    // The Build menu and the settings panel.
+    private bool buildMenuOpen;
+    private bool settingsOpen;
+
+    // Placement mode. Only one of these is set at a time:
+    // placingType = we are building a new building of this type,
+    // movingId    = we are moving the building with this ID.
+    private BuildingType? placingType;
+    private Guid? movingId;
+    private bool IsPlacing => placingType is not null || movingId is not null;
+
     protected override void OnInitialized()
     {
         if (!Game.HasTown)
@@ -62,7 +133,9 @@
         }
     }
 
-    // Called by TownScene when a plot is tapped.
+    // ---------- Selecting a building ----------
+
+    // Called by TownScene when a building is tapped.
     private void SelectBuilding(Building building)
     {
         selected = building;
@@ -73,17 +146,102 @@
     private void CloseSheet()
     {
         selected = null;
+        message = null;
     }
 
-    // Called by the BuildingCard inside the panel when its button is tapped.
-    private async Task Upgrade(BuildingType type)
+    // ---------- Building something new ----------
+
+    private void OpenBuildMenu()
+    {
+        selected = null;
+        message = null;
+        buildMenuOpen = true;
+    }
+
+    // Called by the Build menu: close it and let the player pick a tile.
+    private void PickBuilding(BuildingType type)
+    {
+        buildMenuOpen = false;
+        placingType = type;
+    }
+
+    // ---------- Moving ----------
+
+    // Called by the panel's "Move this building" button.
+    private void StartMove(Building building)
+    {
+        selected = null;
+        message = null;
+        movingId = building.Id;
+    }
+
+    // ---------- Placement mode ----------
+
+    private string PlacementText(Town town)
+    {
+        if (placingType is BuildingType type)
+        {
+            return $"Tap a free tile for your new {type} ({town.BuildCost(type)} gold)";
+        }
+
+        if (movingId is Guid id)
+        {
+            return $"Tap a free tile to move your {town.GetBuilding(id).Type}";
+        }
+
+        return "";
+    }
+
+    private void CancelPlacing()
+    {
+        placingType = null;
+        movingId = null;
+    }
+
+    // Called by TownScene when a lit-up tile is tapped.
+    private async Task PlaceOnTile(GridPosition position)
     {
         var town = Game.Town!;
-        bool wasBuilt = town.GetBuilding(type).IsBuilt;
+        bool changed = false;
 
         try
         {
-            town.UpgradeBuilding(type);
+            if (placingType is BuildingType type)
+            {
+                town.Build(type, position);
+                message = $"You built a {type}!";
+                changed = true;
+            }
+            else if (movingId is Guid id)
+            {
+                town.MoveBuilding(id, position);
+                message = $"Your {town.GetBuilding(id).Type} has moved.";
+                changed = true;
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            message = ex.Message;
+        }
+
+        CancelPlacing();
+
+        if (changed)
+        {
+            await Game.SaveAsync();
+        }
+    }
+
+    // ---------- Upgrading ----------
+
+    // Called by the BuildingCard inside the panel when its button is tapped.
+    private async Task Upgrade(Guid buildingId)
+    {
+        var town = Game.Town!;
+
+        try
+        {
+            town.UpgradeBuilding(buildingId);
         }
         catch (InvalidOperationException ex)
         {
@@ -91,15 +249,33 @@
             return;
         }
 
-        int level = town.GetBuilding(type).Level;
-        message = wasBuilt ? $"Your {type} is now level {level}!" : $"You built a {type}!";
+        var building = town.GetBuilding(buildingId);
+        message = $"Your {building.Type} is now level {building.Level}!";
 
         await Game.SaveAsync();
+    }
+
+    // ---------- Settings and starting over ----------
+
+    private void OpenSettings()
+    {
+        selected = null;
+        buildMenuOpen = false;
+        CancelPlacing();
+        settingsOpen = true;
+    }
+
+    private void CloseSettings()
+    {
+        settingsOpen = false;
+        confirmReset = false;
     }
 
     private async Task ResetGame()
     {
         selected = null;
+        settingsOpen = false;
+        CancelPlacing();
         await Game.ResetAsync();
         Nav.NavigateTo("create");
     }

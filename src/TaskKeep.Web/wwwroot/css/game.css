@@ -42,6 +42,20 @@ body {
     font-family: Cinzel, Georgia, serif;
     font-size: 20px;
     font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.back-link {
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--parchment);
+    text-decoration: none;
+    padding: 6px 12px;
+    border: 1px solid var(--gold);
+    border-radius: 999px;
 }
 
 .app-main {
@@ -235,38 +249,6 @@ input {
     cursor: pointer;
 }
 
-/* Bottom tab bar */
-.app-main {
-    padding-bottom: 96px;
-}
-
-.tab-bar {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    display: flex;
-    background: var(--wood-light);
-    border-top: 2px solid var(--gold);
-    padding-bottom: env(safe-area-inset-bottom);
-}
-
-    .tab-bar a {
-        flex: 1;
-        min-height: 56px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: Cinzel, Georgia, serif;
-        font-weight: 700;
-        color: var(--parchment);
-        text-decoration: none;
-    }
-
-        .tab-bar a.active {
-            color: var(--wood);
-            background: var(--gold);
-        }
 /* Two-line choice buttons */
 .choice {
     display: flex;
@@ -459,27 +441,29 @@ input {
 }
 /* ---------- Building art ---------- */
 .building-art {
-    flex: 0 0 110px;
+    flex: 0 0 140px;
     display: flex;
     justify-content: center;
     align-items: flex-end;
 }
 
     .building-art img {
-        width: 110px;
+        width: 140px;
         height: auto;
         image-rendering: auto;
     }
-
-        .building-art img.ghost {
-            filter: grayscale(1);
-            opacity: 0.35;
-        }
 
 .building-info {
     flex: 1;
     min-width: 0;
 }
+
+    .building-info h3 {
+        margin: 0 0 4px;
+        font-family: Cinzel, Georgia, serif;
+        font-size: 20px;
+        color: var(--ink);
+    }
 
 .building-max {
     color: var(--gold);
@@ -492,19 +476,53 @@ input {
     font-size: 0.75rem;
     opacity: 0.6;
 }
-/* ---------- Town scene ---------- */
-.town-scene {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 2560 / 2256;
-    margin: 0.5rem 0 1.5rem;
+/* ---------- Town field (full screen grass) and scene (the 8 × 8 land) ---------- */
+
+/* The grass covers the whole screen. TownScene.razor sets --tiles, --ratio and --face-top. */
+.town-field {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background-color: #a6ab3a; /* plain grass colour if the pattern picture is missing */
+    background-image: url("../images/buildings/grass-pattern.webp");
+    --map-w: min(100vw, 560px); /* how wide the land is on screen */
+    --tile: calc(var(--map-w) / var(--tiles)); /* width of one tile on screen */
+    --scene-h: calc(var(--map-w) * var(--ratio));
+    --scene-top: max(84px, calc(50dvh - var(--scene-h) / 2)); /* centred, but below the banner */
+    /* One pattern picture = one tile wide and half a tile high, lined up with the land's tiles */
+    background-size: var(--tile) calc(var(--tile) / 2);
+    background-position: 50% calc(var(--scene-top) + var(--map-w) * var(--face-top));
 }
 
-.town-ground {
+.town-scene {
+    position: absolute;
+    top: var(--scene-top);
+    left: 50%;
+    transform: translateX(-50%);
+    width: var(--map-w);
+    /* aspect-ratio is set by TownScene.razor, because it depends on the map size */
+}
+
+/* Soft lighter diamond that shows where your land is */
+.town-land {
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
+    background: rgba(255, 248, 220, 0.16);
+    pointer-events: none;
+}
+
+.town-tile {
+    position: absolute;
+    height: auto;
+    pointer-events: none;
+}
+
+/* Plain diamond when the water picture is missing */
+.tile-fallback {
+    position: absolute;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    background: #3fb3e8;
+    pointer-events: none;
 }
 
 .town-building {
@@ -513,15 +531,24 @@ input {
     pointer-events: none;
 }
 
-    .town-building.ghost {
-        filter: grayscale(1);
-        opacity: 0.35;
-    }
-
-.plot-hit {
+/* Small name tag when a building picture is missing */
+.building-label {
     position: absolute;
     transform: translate(-50%, -100%);
-    aspect-ratio: 1 / 1.1;
+    padding: 2px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--wood);
+    background: var(--parchment);
+    border: 1px solid var(--gold);
+    border-radius: 6px;
+    pointer-events: none;
+}
+
+.building-hit {
+    position: absolute;
+    transform: translate(-50%, -100%);
     background: transparent;
     border: none;
     border-radius: 40%;
@@ -529,7 +556,7 @@ input {
     -webkit-tap-highlight-color: transparent;
 }
 
-    .plot-hit:focus-visible {
+    .building-hit:focus-visible {
         outline: 2px solid var(--gold);
     }
 
@@ -548,6 +575,7 @@ input {
     bottom: 0;
     transform: translateX(-50%);
     width: min(100%, 480px);
+    color: var(--ink);
     background: var(--parchment);
     border-top: 3px solid var(--gold);
     border-radius: 16px 16px 0 0;
@@ -607,4 +635,292 @@ input {
     to {
         opacity: 1;
     }
+}
+
+/* ---------- Town page: everything floats above the grass ---------- */
+
+/* Title, gold and settings banner at the top */
+.hud {
+    position: fixed;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(calc(100vw - 20px), 540px);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    color: var(--ink);
+    background: var(--parchment);
+    border: 2px solid var(--gold);
+    border-radius: 12px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.hud-settings {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+    line-height: 1;
+    color: var(--wood);
+    background: var(--parchment-dark);
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.hud-title {
+    flex: 1;
+    font-family: Cinzel, Georgia, serif;
+    font-weight: 700;
+    font-size: 17px;
+    line-height: 1.2;
+    color: var(--red);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.hud-gold {
+    flex: 0 0 auto;
+    padding: 4px 12px;
+    font-weight: 700;
+    color: var(--wood);
+    background: var(--gold-light);
+    border-radius: 999px;
+}
+
+/* Short message after building, and the placement bar, both just under the banner */
+.toast,
+.placement-bar {
+    position: fixed;
+    top: calc(70px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(calc(100vw - 20px), 540px);
+    z-index: 100;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+}
+
+.toast {
+    margin: 0;
+    padding: 8px 12px;
+    text-align: center;
+    font-weight: 700;
+    color: var(--wood);
+    background: var(--gold);
+    border-radius: 8px;
+}
+
+/* Round Quests button, bottom right */
+.fab {
+    position: fixed;
+    bottom: calc(26px + env(safe-area-inset-bottom));
+    right: max(16px, calc(50% - 260px + 16px));
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+    padding: 0 20px;
+    font-family: Cinzel, Georgia, serif;
+    font-weight: 700;
+    font-size: 17px;
+    color: var(--parchment);
+    background: var(--red);
+    border: 2px solid var(--gold);
+    border-radius: 999px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+    text-decoration: none;
+}
+
+    .fab:active {
+        transform: translateY(1px);
+    }
+
+.fab-icon {
+    font-size: 22px;
+    line-height: 1;
+}
+
+.badge {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 13px;
+    color: var(--wood);
+    background: var(--gold-light);
+    border-radius: 999px;
+}
+
+/* Small credit line at the very bottom of the town screen */
+.credit-corner {
+    position: fixed;
+    bottom: calc(4px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    pointer-events: none;
+}
+
+    .credit-corner .art-credit {
+        margin: 0;
+        font-size: 10px;
+        white-space: nowrap;
+        color: var(--parchment);
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+        opacity: 0.85;
+    }
+
+/* Message inside the building panel */
+.sheet .reward {
+    margin: 0 0 12px;
+}
+
+/* ---------- Phase D: building, placing and moving ---------- */
+
+/* Second round button, bottom left */
+.fab-left {
+    right: auto;
+    left: max(16px, calc(50% - 260px + 16px));
+    font: inherit;
+    font-family: Cinzel, Georgia, serif;
+    font-weight: 700;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+/* Bar shown while choosing a tile */
+.placement-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    font-weight: 700;
+    color: var(--wood);
+    background: var(--gold);
+    border-radius: 8px;
+}
+
+    .placement-bar button {
+        flex: 0 0 auto;
+        min-height: 36px;
+        padding: 0 14px;
+        font: inherit;
+        color: var(--parchment);
+        background: var(--wood);
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+/* Free tiles in placement mode: green, gently pulsing diamonds */
+.tile-pick {
+    position: absolute;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    background: rgba(140, 230, 100, 0.5);
+    border: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    animation: tile-pulse 1s ease-in-out infinite alternate;
+}
+
+    .tile-pick:hover,
+    .tile-pick:focus-visible {
+        background: rgba(255, 225, 110, 0.8);
+        animation: none;
+    }
+
+@keyframes tile-pulse {
+    from {
+        opacity: 0.5;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* Build menu */
+.sheet-title {
+    margin: 0 0 12px;
+    font-family: Cinzel, Georgia, serif;
+    font-size: 22px;
+    color: var(--ink);
+}
+
+.build-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.build-option {
+    display: grid;
+    grid-template-columns: 64px 1fr auto;
+    align-items: center;
+    column-gap: 12px;
+    padding: 8px 12px;
+    font: inherit;
+    text-align: left;
+    color: var(--ink);
+    background: #fffaf0;
+    border: 2px solid var(--parchment-dark);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+    .build-option:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+.build-pic {
+    grid-row: 1 / span 2;
+    display: flex;
+    justify-content: center;
+}
+
+    .build-pic img {
+        width: 64px;
+        height: auto;
+    }
+
+.build-name {
+    font-family: Cinzel, Georgia, serif;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.build-owned {
+    grid-column: 2;
+    font-size: 13px;
+    color: var(--ink-soft);
+}
+
+.build-cost {
+    grid-row: 1 / span 2;
+    grid-column: 3;
+    font-weight: 700;
+    color: var(--gold-text);
+}
+
+/* "Move this building" button in the panel */
+.secondary-btn {
+    width: 100%;
+    margin-top: 12px;
+    min-height: 44px;
+    font: inherit;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--parchment-dark);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
 }

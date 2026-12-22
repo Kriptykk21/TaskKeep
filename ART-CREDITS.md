@@ -19,8 +19,10 @@ The licence allows changes as long as they are credited and documented. These ar
    - Level 3: market stand + bread
    - Level 4: market stand + bread, plus a market table with apples
    - Level 5: the same as level 4, plus a second market table with fish
-5. **Town ground (`town-ground.webp`)** is one combined image made from pack tiles: a 5 x 5 island of grass tiles, one pond tile and stone path pieces, scaled down to 1200 px wide.
+5. **Grass background (`grass-pattern.webp`)** is a small repeating picture cut out of a field of the pack's grass tiles, scaled down to 256 × 128 px.
 6. No colours, outlines or shapes of the original art were changed.
+
+The pond picture (`tile-water.webp`) is not from the pack: it was drawn for TaskKeep in a matching style.
 
 ### Which pack image is used for each level
 

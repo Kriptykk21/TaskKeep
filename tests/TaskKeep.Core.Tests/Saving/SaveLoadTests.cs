@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using TaskKeep.Core.Buildings;
 using TaskKeep.Core.Kingdom;
+using TaskKeep.Core.Map;
 using TaskKeep.Core.Quests;
 using TaskKeep.Core.Saving;
 
@@ -8,17 +9,19 @@ namespace TaskKeep.Core.Tests.Saving;
 
 public class SaveLoadTests
 {
-    // A town with some progress: gold spent, quests done, a building upgraded.
+    private static readonly GridPosition FarmSpot = new(2, 5);
+
+    // A town with some progress: gold earned and spent, quests done, a building upgraded.
     private static Town CreatePlayedTown()
     {
         var town = new Town("Emberhold", new Ruler("Aura", RulerTitle.Queen));
 
         var done = town.AddQuest("Go to the gym", QuestSize.Big);
         town.AddQuest("Read a book", QuestSize.Small);
-        town.CompleteQuest(done.Id);
+        town.CompleteQuest(done.Id);                       // 50 → 100
 
-        town.UpgradeBuilding(BuildingType.Farm);
-        town.UpgradeBuilding(BuildingType.Farm);
+        var farm = town.Build(BuildingType.Farm, FarmSpot); // 100 → 70
+        town.UpgradeBuilding(farm.Id);                      // 70 → 25, level 2
 
         return town;
     }
@@ -54,14 +57,18 @@ public class SaveLoadTests
     }
 
     [Fact]
-    public void RoundTrip_KeepsBuildingLevels()
+    public void RoundTrip_KeepsBuildingIdLevelAndPosition()
     {
         var original = CreatePlayedTown();
+        var originalFarm = original.Buildings.Single();
 
         var loaded = Town.FromSnapshot(original.ToSnapshot());
+        var loadedFarm = loaded.Buildings.Single();
 
-        Assert.Equal(2, loaded.GetBuilding(BuildingType.Farm).Level);
-        Assert.Equal(0, loaded.GetBuilding(BuildingType.Castle).Level);
+        Assert.Equal(originalFarm.Id, loadedFarm.Id);
+        Assert.Equal(BuildingType.Farm, loadedFarm.Type);
+        Assert.Equal(2, loadedFarm.Level);
+        Assert.Equal(FarmSpot, loadedFarm.Position);
     }
 
     [Fact]
@@ -76,16 +83,61 @@ public class SaveLoadTests
 
         Assert.Equal(original.Gold, loaded.Gold);
         Assert.Equal(original.Quests.Count, loaded.Quests.Count);
-        Assert.Equal(2, loaded.GetBuilding(BuildingType.Farm).Level);
+        Assert.Equal(FarmSpot, loaded.Buildings.Single().Position);
     }
 
     [Fact]
-    public void FromSnapshot_WithBrokenLevel_ClampsToMax()
+    public void Load_WithBrokenLevel_ClampsToMax()
     {
-        var broken = new BuildingSnapshot(BuildingType.Market, 99);
+        var data = EmptySave(new BuildingSnapshot(BuildingType.Market, 99, Guid.NewGuid(), 4, 4));
 
-        var building = Building.FromSnapshot(broken);
+        var loaded = Town.FromSnapshot(data);
 
-        Assert.Equal(Building.MaxLevel, building.Level);
+        Assert.Equal(Building.MaxLevel, loaded.Buildings.Single().Level);
     }
+
+    [Fact]
+    public void Load_OldVersion2Save_KeepsBuiltBuildings_AndPlacesThem()
+    {
+        // Version 2 saves had all five types, unbuilt ones at level 0, and no IDs or positions.
+        var data = EmptySave(
+            new BuildingSnapshot(BuildingType.Farm, 2),
+            new BuildingSnapshot(BuildingType.Tavern, 1),
+            new BuildingSnapshot(BuildingType.Blacksmith, 0),
+            new BuildingSnapshot(BuildingType.Market, 0),
+            new BuildingSnapshot(BuildingType.Castle, 0)) with
+        { Version = 2 };
+
+        var loaded = Town.FromSnapshot(data);
+
+        Assert.Equal(2, loaded.Buildings.Count);
+        Assert.Equal(2, loaded.Buildings.Single(b => b.Type == BuildingType.Farm).Level);
+        Assert.All(loaded.Buildings, b => Assert.NotEqual(Guid.Empty, b.Id));
+        Assert.All(loaded.Buildings, b => Assert.True(loaded.Map.IsBuildableGround(b.Position)));
+        Assert.NotEqual(loaded.Buildings[0].Position, loaded.Buildings[1].Position);
+    }
+
+    [Fact]
+    public void Load_TwoBuildingsOnOneTile_MovesTheSecond()
+    {
+        var data = EmptySave(
+            new BuildingSnapshot(BuildingType.Farm, 1, Guid.NewGuid(), 3, 3),
+            new BuildingSnapshot(BuildingType.Tavern, 1, Guid.NewGuid(), 3, 3));
+
+        var loaded = Town.FromSnapshot(data);
+
+        Assert.Equal(2, loaded.Buildings.Count);
+        Assert.Equal(new GridPosition(3, 3), loaded.Buildings[0].Position);
+        Assert.NotEqual(new GridPosition(3, 3), loaded.Buildings[1].Position);
+    }
+
+    // Helper: a save file with no quests and the given buildings.
+    private static TownSnapshot EmptySave(params BuildingSnapshot[] buildings) => new(
+        TownSnapshot.CurrentVersion,
+        "Emberhold",
+        "Aura",
+        RulerTitle.Queen,
+        100,
+        new List<QuestSnapshot>(),
+        buildings.ToList());
 }

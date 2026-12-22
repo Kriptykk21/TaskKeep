@@ -1,12 +1,11 @@
-﻿@* Shows one building: picture for its current level, level pips, cost and upgrade button. *@
+﻿@* Shows one building: picture for its current level, level pips, and the upgrade button. *@
 
-<div class="building @(Building.IsBuilt ? "" : "not-built")">
+<div class="building">
     @if (!imageMissing)
     {
         <div class="building-art">
             <img src="@ImagePath"
                  alt="@Building.Type at level @Building.Level"
-                 class="@(Building.IsBuilt ? "" : "ghost")"
                  @onerror="() => imageMissing = true" />
         </div>
     }
@@ -31,7 +30,7 @@
             <button class="btn"
                     disabled="@(!CanUpgrade)"
                     @onclick="() => OnUpgrade.InvokeAsync(Building)">
-                @(Building.IsBuilt ? "Upgrade" : "Build") for @Building.NextUpgradeCost gold
+                Upgrade for @Building.NextUpgradeCost gold
             </button>
         }
     </div>
@@ -46,12 +45,9 @@
     // Becomes true if the picture file isn't found (e.g. on the live site before the art is allowed on GitHub).
     private bool imageMissing;
 
-    // Level 0 has no picture of its own, so we show level 1 as a grey preview.
-    private int ShownLevel => Math.Max(Building.Level, 1);
-
     // e.g. "images/buildings/farm-3.webp" (no leading slash, because of the /TaskKeep/ base path)
     private string ImagePath =>
-        $"images/buildings/{Building.Type.ToString().ToLowerInvariant()}-{ShownLevel}.webp";
+        $"images/buildings/{Building.Type.ToString().ToLowerInvariant()}-{Building.Level}.webp";
 
     private string Description => Building.Type switch
     {

@@ -1,16 +1,28 @@
 ﻿using TaskKeep.Core.Buildings;
+using TaskKeep.Core.Map;
 
 namespace TaskKeep.Core.Tests.Buildings;
 
 public class BuildingTests
 {
-    [Fact]
-    public void NewBuilding_IsLevelZeroAndNotBuilt()
-    {
-        var building = new Building(BuildingType.Farm);
+    private static readonly GridPosition Spot = new(3, 4);
 
-        Assert.Equal(0, building.Level);
-        Assert.False(building.IsBuilt);
+    [Fact]
+    public void NewBuilding_IsLevelOne_AtItsPosition()
+    {
+        var building = new Building(BuildingType.Farm, Spot);
+
+        Assert.Equal(1, building.Level);
+        Assert.Equal(Spot, building.Position);
+    }
+
+    [Fact]
+    public void NewBuildings_GetDifferentIds()
+    {
+        var first = new Building(BuildingType.Farm, Spot);
+        var second = new Building(BuildingType.Farm, Spot);
+
+        Assert.NotEqual(first.Id, second.Id);
     }
 
     [Theory]
@@ -19,39 +31,25 @@ public class BuildingTests
     [InlineData(BuildingType.Blacksmith, 60)]
     [InlineData(BuildingType.Market, 80)]
     [InlineData(BuildingType.Castle, 200)]
-    public void NextUpgradeCost_AtLevelZero_IsBaseCost(BuildingType type, int expectedCost)
+    public void BaseCostFor_EachType(BuildingType type, int expectedCost)
     {
-        var building = new Building(type);
-
-        Assert.Equal(expectedCost, building.NextUpgradeCost);
+        Assert.Equal(expectedCost, Building.BaseCostFor(type));
     }
 
     [Theory]
-    [InlineData(0, 30)]
-    [InlineData(1, 45)]
-    [InlineData(2, 68)]
-    [InlineData(3, 101)]
-    [InlineData(4, 152)]
+    [InlineData(0, 45)]   // level 1 → 2
+    [InlineData(1, 68)]   // level 2 → 3
+    [InlineData(2, 101)]  // level 3 → 4
+    [InlineData(3, 152)]  // level 4 → 5
     public void NextUpgradeCost_GrowsWithEachLevel(int upgrades, int expectedCost)
     {
-        var farm = new Building(BuildingType.Farm);
+        var farm = new Building(BuildingType.Farm, Spot);
         for (int i = 0; i < upgrades; i++)
         {
             farm.Upgrade();
         }
 
         Assert.Equal(expectedCost, farm.NextUpgradeCost);
-    }
-
-    [Fact]
-    public void Upgrade_IncreasesLevelAndMarksAsBuilt()
-    {
-        var building = new Building(BuildingType.Tavern);
-
-        building.Upgrade();
-
-        Assert.Equal(1, building.Level);
-        Assert.True(building.IsBuilt);
     }
 
     [Fact]
@@ -71,11 +69,21 @@ public class BuildingTests
         Assert.Throws<InvalidOperationException>(() => building.Upgrade());
     }
 
+    [Fact]
+    public void MoveTo_ChangesPosition()
+    {
+        var building = new Building(BuildingType.Tavern, Spot);
+
+        building.MoveTo(new GridPosition(6, 1));
+
+        Assert.Equal(new GridPosition(6, 1), building.Position);
+    }
+
     // Helper: creates a building and upgrades it to max level.
     private static Building UpgradeToMax(BuildingType type)
     {
-        var building = new Building(type);
-        for (int i = 0; i < Building.MaxLevel; i++)
+        var building = new Building(type, Spot);
+        while (!building.IsMaxLevel)
         {
             building.Upgrade();
         }
