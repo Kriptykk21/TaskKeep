@@ -163,3 +163,107 @@ input {
     font-weight: 700;
     color: var(--gold-text);
 }
+/* Section headings and messages */
+.panel h2 {
+    margin: 18px 0 4px;
+    font-family: Cinzel, Georgia, serif;
+    font-size: 20px;
+    color: var(--ink);
+}
+
+.empty {
+    margin: 0;
+    color: var(--ink-soft);
+    font-style: italic;
+}
+
+.reward {
+    margin: 4px 0 0;
+    padding: 10px 12px;
+    text-align: center;
+    font-weight: 700;
+    color: var(--wood);
+    background: var(--gold);
+    border-radius: 8px;
+}
+
+/* Quest cards */
+.quest {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background: #fffaf0;
+    border: 2px solid var(--parchment-dark);
+    border-radius: 10px;
+}
+
+.quest-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.quest-title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.quest-meta {
+    font-size: 13px;
+    color: var(--ink-soft);
+}
+
+.quest.done {
+    opacity: 0.6;
+}
+
+    .quest.done .quest-title {
+        text-decoration: line-through;
+    }
+
+.complete {
+    min-height: 44px;
+    padding: 0 16px;
+    font: inherit;
+    font-weight: 700;
+    color: var(--parchment);
+    background: var(--red);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+/* Bottom tab bar */
+.app-main {
+    padding-bottom: 96px;
+}
+
+.tab-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    background: var(--wood-light);
+    border-top: 2px solid var(--gold);
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+    .tab-bar a {
+        flex: 1;
+        min-height: 56px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: Cinzel, Georgia, serif;
+        font-weight: 700;
+        color: var(--parchment);
+        text-decoration: none;
+    }
+
+        .tab-bar a.active {
+            color: var(--wood);
+            background: var(--gold);
+        }

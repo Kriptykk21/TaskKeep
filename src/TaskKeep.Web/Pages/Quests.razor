@@ -1,0 +1,96 @@
+﻿@page "/quests"
+@inject GameService Game
+@inject NavigationManager Nav
+
+<PageTitle>Quests – TaskKeep</PageTitle>
+
+@if (Game.Town is { } town)
+{
+    <section class="panel">
+        <h1>Quests</h1>
+        <p class="gold">Gold: @town.Gold</p>
+
+        <label for="quest-title">New quest</label>
+        <input id="quest-title" @bind="newTitle" @bind:event="oninput"
+               placeholder="e.g. Learn C# for 1 hour" maxlength="60" />
+
+        <span class="label">Size</span>
+        <div class="choices">
+            @foreach (var size in Enum.GetValues<QuestSize>())
+            {
+                <button type="button"
+                        class="choice @(size == newSize ? "selected" : "")"
+                        @onclick="() => newSize = size">
+                    @size
+                </button>
+            }
+        </div>
+
+        @if (errorMessage is not null)
+        {
+            <p class="error">@errorMessage</p>
+        }
+
+        <button type="button" class="primary" @onclick="AddQuest">Add quest</button>
+
+        @if (rewardMessage is not null)
+        {
+            <p class="reward">@rewardMessage</p>
+        }
+
+        <h2>Active quests</h2>
+        @if (!town.ActiveQuests.Any())
+        {
+            <p class="empty">No active quests. Add one above!</p>
+        }
+        @foreach (var quest in town.ActiveQuests)
+        {
+            <QuestCard Quest="quest" OnComplete="CompleteQuest" />
+        }
+
+        @if (town.CompletedQuests.Any())
+        {
+            <h2>Completed</h2>
+            @foreach (var quest in town.CompletedQuests)
+            {
+                <QuestCard Quest="quest" />
+            }
+        }
+    </section>
+}
+
+@code {
+    private string newTitle = "";
+    private QuestSize newSize = QuestSize.Small;
+    private string? errorMessage;
+    private string? rewardMessage;
+
+    protected override void OnInitialized()
+    {
+        if (!Game.HasTown)
+        {
+            Nav.NavigateTo("create");
+        }
+    }
+
+    private void AddQuest()
+    {
+        if (string.IsNullOrWhiteSpace(newTitle))
+        {
+            errorMessage = "Your quest needs a title.";
+            return;
+        }
+
+        Game.Town!.AddQuest(newTitle, newSize);
+        newTitle = "";
+        errorMessage = null;
+        rewardMessage = null;
+    }
+
+    // Called by a QuestCard when its Done button is tapped.
+    private void CompleteQuest(Quest quest)
+    {
+        int gold = Game.Town!.CompleteQuest(quest.Id);
+        rewardMessage = $"Quest complete: +{gold} gold!";
+    }
+}

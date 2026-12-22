@@ -1,0 +1,18 @@
+﻿<div class="quest @(Quest.IsCompleted ? "done" : "")">
+    <div class="quest-info">
+        <span class="quest-title">@Quest.Title</span>
+        <span class="quest-meta">@Quest.Size · @Quest.GoldReward gold</span>
+    </div>
+
+    @if (!Quest.IsCompleted)
+    {
+        <button type="button" class="complete" @onclick="() => OnComplete.InvokeAsync(Quest)">Done</button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Quest Quest { get; set; } = default!;
+
+    // The page listens to this, like a UnityEvent.
+    [Parameter] public EventCallback<Quest> OnComplete { get; set; }
+}

@@ -1,8 +1,18 @@
 ﻿@inherits LayoutComponentBase
+@inject GameService Game
 
 <div class="app">
     <header class="app-header">TaskKeep</header>
+
     <main class="app-main">
         @Body
     </main>
+
+    @if (Game.HasTown)
+    {
+        <nav class="tab-bar">
+            <NavLink href="" Match="NavLinkMatch.All">Town</NavLink>
+            <NavLink href="quests">Quests</NavLink>
+        </nav>
+    }
 </div>
