@@ -69,9 +69,10 @@ public class Town
 
     // ---------- Quests ----------
 
-    public Quest AddQuest(string title, QuestSize size)
+    // The picture is optional: it is shown on the quest's poster.
+    public Quest AddQuest(string title, QuestSize size, string? picture = null)
     {
-        var quest = new Quest(title, size);
+        var quest = new Quest(title, size, picture);
         _quests.Add(quest);
         return quest;
     }

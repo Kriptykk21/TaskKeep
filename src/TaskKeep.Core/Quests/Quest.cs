@@ -20,9 +20,13 @@ public class Quest
     // The gold this quest actually gave (0 if the daily limit was reached).
     public int GoldEarned { get; private set; }
 
-    // NEW: the photo taken as proof (stored as text), or null if none.
+    // The photo taken as proof (stored as text), or null if none.
     public string? ProofPhoto { get; private set; }
     public bool HasProof => ProofPhoto is not null;
+
+    // NEW: a picture for the quest itself, shown on its "WANTED" poster (stored as text), or null.
+    public string? Picture { get; private set; }
+    public bool HasPicture => Picture is not null;
 
     // How much gold this quest is worth, based on its size.
     public int GoldReward => Size switch
@@ -33,10 +37,10 @@ public class Quest
         _ => 0
     };
 
-    // NEW: the extra gold for completing with a photo (Small 2, Medium 5, Big 10).
+    // The extra gold for completing with a photo (Small 2, Medium 5, Big 10).
     public int ProofBonus => (int)Math.Round(GoldReward * ProofBonusRate, MidpointRounding.AwayFromZero);
 
-    public Quest(string title, QuestSize size)
+    public Quest(string title, QuestSize size, string? picture = null)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -45,6 +49,13 @@ public class Quest
 
         Title = title.Trim();
         Size = size;
+        Picture = Clean(picture);
+    }
+
+    // NEW: adds, replaces or removes (null) the quest's picture.
+    public void ChangePicture(string? picture)
+    {
+        Picture = Clean(picture);
     }
 
     // Marks the quest as done and returns the gold it gives.
@@ -59,7 +70,7 @@ public class Quest
 
         IsCompleted = true;
         CompletedAt = completedAt ?? DateTime.Now;
-        ProofPhoto = string.IsNullOrEmpty(proofPhoto) ? null : proofPhoto;
+        ProofPhoto = Clean(proofPhoto);
 
         GoldEarned = rewardAllowed
             ? GoldReward + (HasProof ? ProofBonus : 0)
@@ -70,12 +81,12 @@ public class Quest
 
     // Copy this quest into save data.
     public QuestSnapshot ToSnapshot() =>
-        new(Id, Title, Size, CreatedAt, IsCompleted, CompletedAt, GoldEarned, ProofPhoto);
+        new(Id, Title, Size, CreatedAt, IsCompleted, CompletedAt, GoldEarned, ProofPhoto, Picture);
 
     // Rebuild a quest from save data.
     public static Quest FromSnapshot(QuestSnapshot data)
     {
-        var quest = new Quest(data.Title, data.Size)
+        var quest = new Quest(data.Title, data.Size, data.Picture)
         {
             Id = data.Id,
             CreatedAt = data.CreatedAt
@@ -84,7 +95,11 @@ public class Quest
         quest.IsCompleted = data.IsCompleted;
         quest.CompletedAt = data.CompletedAt;
         quest.GoldEarned = data.GoldEarned;
-        quest.ProofPhoto = data.ProofPhoto;
+        quest.ProofPhoto = Clean(data.ProofPhoto);
         return quest;
     }
+
+    // An empty picture text means "no picture".
+    private static string? Clean(string? picture) =>
+        string.IsNullOrEmpty(picture) ? null : picture;
 }

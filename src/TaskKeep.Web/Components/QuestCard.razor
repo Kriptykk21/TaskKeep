@@ -9,6 +9,12 @@
         <p class="notice-wanted">Wanted</p>
     }
 
+    @* The quest's own picture, like the drawing on a real wanted poster *@
+    @if (Quest.HasPicture)
+    {
+        <img class="notice-picture" src="@Quest.Picture" alt="Picture for @Quest.Title" />
+    }
+
     <h3 class="notice-title">@Quest.Title</h3>
     <p class="notice-reward">@RewardText</p>
 
@@ -83,13 +89,7 @@
 
         try
         {
-            var small = await e.File.RequestImageFileAsync("image/jpeg", 480, 480);
-
-            await using var stream = small.OpenReadStream(maxAllowedSize: 2 * 1024 * 1024);
-            using var memory = new MemoryStream();
-            await stream.CopyToAsync(memory);
-
-            string dataUrl = "data:image/jpeg;base64," + Convert.ToBase64String(memory.ToArray());
+            string dataUrl = await PhotoReader.ToDataUrlAsync(e.File, 480);
             await OnComplete.InvokeAsync(new QuestCompletion(Quest, dataUrl));
         }
         catch (Exception)

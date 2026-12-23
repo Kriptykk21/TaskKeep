@@ -1288,3 +1288,29 @@ input {
 .sheet .primary {
     width: 100%;
 }
+
+/* Quest picture on the poster */
+.notice-picture {
+    width: 100%;
+    max-height: 130px;
+    object-fit: cover;
+    border: 3px solid var(--parchment-dark);
+    border-radius: 2px;
+    filter: sepia(0.25); /* a little old-paper look */
+}
+
+/* Picture picker in the "post a new quest" form */
+.picture-pick {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 6px 0 10px;
+}
+
+.picture-preview {
+    width: 96px;
+    height: 72px;
+    object-fit: cover;
+    border: 2px solid var(--gold);
+    border-radius: 6px;
+}

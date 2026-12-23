@@ -15,7 +15,8 @@ public record QuestSnapshot(
     bool IsCompleted,
     DateTime? CompletedAt,
     int GoldEarned,
-    string? ProofPhoto = null);   // Version 2. Old saves don't have it, so it defaults to null.
+    string? ProofPhoto = null,    // Version 2. Old saves don't have it, so it defaults to null.
+    string? Picture = null);      // Version 5. The quest's own picture for its poster.
 
 public record BuildingSnapshot(
     BuildingType Type,
@@ -45,5 +46,6 @@ public record TownSnapshot(
     // Version 2: added photo proof on quests.
     // Version 3: buildings have an ID and a position on the map; several of each type allowed.
     // Version 4: trees, bushes and rocks on the land that can be cleared.
-    public const int CurrentVersion = 4;
+    // Version 5: quests can have a picture.
+    public const int CurrentVersion = 5;
 }

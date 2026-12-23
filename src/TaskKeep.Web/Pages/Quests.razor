@@ -82,12 +82,29 @@
                 }
             </div>
 
+            @* Optional picture for the poster *@
+            <span class="label">Picture (optional)</span>
+            <div class="picture-pick">
+                @if (newPicture is not null)
+                {
+                    <img class="picture-preview" src="@newPicture" alt="Picture for the new quest" />
+                    <button type="button" class="link-button" @onclick="() => newPicture = null">Remove</button>
+                }
+                else
+                {
+                    <label class="photo-btn @(loadingPicture ? "busy" : "")" for="quest-picture">
+                        @(loadingPicture ? "…" : "🖼️ Add a picture")
+                    </label>
+                    <InputFile id="quest-picture" class="hidden-input" accept="image/*" OnChange="PickPicture" />
+                }
+            </div>
+
             @if (errorMessage is not null)
             {
                 <p class="error">@errorMessage</p>
             }
 
-            <button type="button" class="primary" @onclick="AddQuest">Pin it to the board</button>
+            <button type="button" class="primary" disabled="@loadingPicture" @onclick="AddQuest">Pin it to the board</button>
         </div>
     }
 }
@@ -100,6 +117,10 @@
     private bool rewardWasGold;
     private string? saveError;
     private bool formOpen;
+
+    // The picture chosen for the new quest (as text), or null.
+    private string? newPicture;
+    private bool loadingPicture;
 
     protected override void OnInitialized()
     {
@@ -120,6 +141,27 @@
     {
         formOpen = false;
         errorMessage = null;
+        newPicture = null;
+    }
+
+    // Runs when a picture is picked: shrink it to a small JPEG and keep it until the quest is posted.
+    private async Task PickPicture(InputFileChangeEventArgs e)
+    {
+        loadingPicture = true;
+        errorMessage = null;
+
+        try
+        {
+            newPicture = await PhotoReader.ToDataUrlAsync(e.File, 320);
+        }
+        catch (Exception)
+        {
+            errorMessage = "That picture couldn't be used. Please try another one.";
+        }
+        finally
+        {
+            loadingPicture = false;
+        }
     }
 
     private async Task AddQuest()
@@ -130,8 +172,9 @@
             return;
         }
 
-        Game.Town!.AddQuest(newTitle, newSize);
+        Game.Town!.AddQuest(newTitle, newSize, newPicture);
         newTitle = "";
+        newPicture = null;
         errorMessage = null;
         formOpen = false;
 
