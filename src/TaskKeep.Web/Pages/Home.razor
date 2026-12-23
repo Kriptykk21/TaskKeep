@@ -2,6 +2,8 @@
 @using TaskKeep.Core.Map
 @inject GameService Game
 @inject NavigationManager Nav
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
 
 <PageTitle>TaskKeep</PageTitle>
 
@@ -81,6 +83,8 @@
                 <span class="fab-icon">🔨</span>
                 <span>Build</span>
             </button>
+
+            <button type="button" class="fab-small" aria-label="Back to the middle of the town" @onclick="CenterCamera">🧭</button>
 
             <a class="fab" href="quests" aria-label="Quests (@activeQuests active)">
                 <span class="fab-icon">📜</span>
@@ -337,6 +341,21 @@
         message = $"Your {building.Type} is now level {building.Level}!";
 
         await Game.SaveAsync();
+    }
+
+    // ---------- Camera ----------
+
+    // The 🧭 button: back to the start view (the camera itself lives in taskkeep.js).
+    private async Task CenterCamera()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("taskKeep.resetCamera");
+        }
+        catch (JSException)
+        {
+            // Without the camera there is nothing to reset.
+        }
     }
 
     // ---------- Settings and starting over ----------

@@ -1,25 +1,40 @@
-﻿<div class="quest @(Quest.IsCompleted ? "done" : "")">
-    <div class="quest-row">
-        <div class="quest-info">
-            <span class="quest-title">@Quest.Title</span>
-            <span class="quest-meta">@MetaText</span>
+﻿@using System.Globalization
+@* One quest as a "WANTED" poster pinned to the quest board. *@
+
+<article class="notice @(Quest.IsCompleted ? "done" : "")" style="@TiltStyle">
+    <span class="nail" aria-hidden="true"></span>
+
+    @if (!Quest.IsCompleted)
+    {
+        <p class="notice-wanted">Wanted</p>
+    }
+
+    <h3 class="notice-title">@Quest.Title</h3>
+    <p class="notice-reward">@RewardText</p>
+
+    @* The wax seal shows the size: S, M or B *@
+    <span class="seal seal-@Quest.Size.ToString().ToLowerInvariant()" title="@Quest.Size quest">
+        @(Quest.Size.ToString()[0])
+    </span>
+
+    @if (Quest.IsCompleted)
+    {
+        <span class="stamp">Done</span>
+    }
+    else
+    {
+        <div class="notice-actions">
+            <label class="photo-btn @(processing ? "busy" : "")" for="photo-@Quest.Id">
+                @(processing ? "…" : $"📷 +{Quest.ProofBonus}")
+            </label>
+            <InputFile id="@($"photo-{Quest.Id}")" class="hidden-input" accept="image/*" OnChange="HandlePhoto" />
+
+            <button type="button" class="complete" disabled="@processing"
+                    @onclick="() => OnComplete.InvokeAsync(new QuestCompletion(Quest, null))">
+                Done
+            </button>
         </div>
-
-        @if (!Quest.IsCompleted)
-        {
-            <div class="quest-actions">
-                <label class="photo-btn @(processing ? "busy" : "")" for="photo-@Quest.Id">
-                    @(processing ? "…" : "Photo")
-                </label>
-                <InputFile id="@($"photo-{Quest.Id}")" class="hidden-input" accept="image/*" OnChange="HandlePhoto" />
-
-                <button type="button" class="complete" disabled="@processing"
-                        @onclick="() => OnComplete.InvokeAsync(new QuestCompletion(Quest, null))">
-                    Done
-                </button>
-            </div>
-        }
-    </div>
+    }
 
     @if (Quest.HasProof)
     {
@@ -30,23 +45,35 @@
     {
         <p class="error">@photoError</p>
     }
-</div>
+</article>
 
 @code {
     [Parameter, EditorRequired] public Quest Quest { get; set; } = default!;
 
-    // The page listens to this. It now says how the quest was completed.
+    // The page listens to this. It says how the quest was completed.
     [Parameter] public EventCallback<QuestCompletion> OnComplete { get; set; }
 
     private bool processing;
     private string? photoError;
 
-    // The small grey line under the title.
-    private string MetaText => Quest.IsCompleted
+    // The line under the title.
+    private string RewardText => Quest.IsCompleted
         ? (Quest.GoldEarned > 0
-            ? $"{Quest.Size} · +{Quest.GoldEarned} gold{(Quest.HasProof ? " · with photo" : "")}"
-            : $"{Quest.Size} · no gold (daily limit)")
-        : $"{Quest.Size} · {Quest.GoldReward} gold (+{Quest.ProofBonus} with photo)";
+            ? $"Earned {Quest.GoldEarned} gold{(Quest.HasProof ? " with proof" : "")}"
+            : "No gold (daily limit)")
+        : $"Reward: {Quest.GoldReward} gold";
+
+    // Every poster hangs a little crooked, between −2 and +2 degrees. The angle comes from the
+    // quest's ID, so the same poster always hangs the same way.
+    private string TiltStyle
+    {
+        get
+        {
+            int step = Math.Abs(Quest.Id.GetHashCode() % 5) - 2;   // −2 … 2
+            double degrees = step * 0.9;
+            return "--tilt: " + degrees.ToString("0.0", CultureInfo.InvariantCulture) + "deg;";
+        }
+    }
 
     // Runs when a photo is picked: shrink it, turn it into text, and report it to the page.
     private async Task HandlePhoto(InputFileChangeEventArgs e)

@@ -492,13 +492,22 @@ input {
     /* One pattern picture = one tile wide and half a tile high, lined up with the land's tiles */
     background-size: var(--tile) calc(var(--tile) / 2);
     background-position: 50% calc(var(--scene-top) + var(--map-w) * var(--face-top));
+    /* The camera in taskkeep.js handles dragging and pinching, so the browser shouldn't scroll or zoom */
+    touch-action: none;
+    cursor: grab;
 }
+
+    .town-field.dragging {
+        cursor: grabbing;
+    }
 
 .town-scene {
     position: absolute;
     top: var(--scene-top);
     left: 50%;
     transform: translateX(-50%);
+    transform-origin: 0 0; /* the camera zooms from the scene's top-left corner */
+    will-change: transform;
     width: var(--map-w);
     /* aspect-ratio is set by TownScene.razor, because it depends on the map size */
 }
@@ -1001,4 +1010,281 @@ input {
     border-color: rgb(200, 60, 40);
     box-shadow: 0 0 6px rgb(230, 70, 50);
     opacity: 0.7;
+}
+
+/* Small round 🧭 button above Quests: back to the middle of the town */
+.fab-small {
+    position: fixed;
+    bottom: calc(96px + env(safe-area-inset-bottom));
+    right: max(16px, calc(50% - 260px + 16px));
+    z-index: 100;
+    width: 48px;
+    height: 48px;
+    font-size: 22px;
+    line-height: 1;
+    background: var(--parchment);
+    border: 2px solid var(--gold);
+    border-radius: 50%;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+}
+
+/* ---------- Quest board ---------- */
+
+/* Wooden planks fill the whole screen */
+.board-page {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    padding: calc(12px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom));
+    color: var(--parchment);
+    background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 56px), repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 9px), #5a3a22;
+}
+
+    .board-page > * {
+        max-width: 640px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+.board-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.board-back {
+    flex: 0 0 auto;
+    padding: 6px 12px;
+    font-weight: 600;
+    color: var(--parchment);
+    text-decoration: none;
+    border: 1px solid var(--gold);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.2);
+}
+
+/* The carved gold sign */
+.board-sign {
+    margin: 0;
+    padding: 6px 18px;
+    font-family: Cinzel, Georgia, serif;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-align: center;
+    color: var(--wood);
+    background: var(--gold);
+    border: 3px solid #8a5a12;
+    border-radius: 6px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+
+.board-gold {
+    flex: 0 0 auto;
+    padding: 4px 12px;
+    font-weight: 700;
+    color: var(--wood);
+    background: var(--gold-light);
+    border-radius: 999px;
+}
+
+.board-limits {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 14px;
+}
+
+.limit-tag {
+    padding: 3px 10px;
+    font-size: 13px;
+    background: #3d2716;
+    border: 1px solid rgba(200, 147, 47, 0.5);
+    border-radius: 4px;
+}
+
+.board-toast {
+    margin-top: 12px;
+    padding: 10px 12px;
+    text-align: center;
+    font-weight: 700;
+    color: var(--wood);
+    background: var(--gold);
+    border-radius: 8px;
+}
+
+    .board-toast.none {
+        color: var(--ink);
+        background: var(--parchment-dark);
+    }
+
+    .board-toast.error-toast {
+        color: var(--parchment);
+        background: var(--red);
+    }
+
+.board-heading {
+    margin-top: 26px;
+    margin-bottom: 0;
+    font-family: Cinzel, Georgia, serif;
+    font-size: 18px;
+    color: var(--gold-light);
+}
+
+/* Posters in columns: 2 on a phone, more on a wide screen */
+.board-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 18px 14px;
+    margin-top: 18px;
+}
+
+/* One poster */
+.notice {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 20px 12px 14px;
+    text-align: center;
+    color: var(--ink);
+    background: var(--parchment);
+    border-radius: 3px;
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+    transform: rotate(var(--tilt, 0deg));
+}
+
+/* The nail that holds it */
+.nail {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    border-radius: 50%;
+    background: #3d2716;
+    box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.notice-wanted {
+    margin: 0;
+    font-family: Cinzel, Georgia, serif;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--red);
+}
+
+.notice-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.notice-reward {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink-soft);
+}
+
+/* Red wax seal with the size letter */
+.seal {
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Cinzel, Georgia, serif;
+    font-weight: 700;
+    color: var(--parchment);
+    background: var(--red);
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.2);
+}
+
+.seal-medium {
+    width: 38px;
+    height: 38px;
+}
+
+.seal-big {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+}
+
+.notice-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+    .notice-actions .photo-btn,
+    .notice-actions .complete {
+        min-height: 38px;
+        padding: 0 12px;
+        font-size: 14px;
+    }
+
+.notice .proof-thumb {
+    max-height: 140px;
+    margin-top: 4px;
+}
+
+/* Completed posters: faded, crossed out, with a red stamp */
+.notice.done {
+    opacity: 0.8;
+}
+
+    .notice.done .notice-title {
+        text-decoration: line-through;
+    }
+
+.stamp {
+    padding: 2px 10px;
+    font-family: Cinzel, Georgia, serif;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--red);
+    border: 3px solid var(--red);
+    border-radius: 4px;
+    transform: rotate(-12deg);
+}
+
+/* The empty spot to post a new quest */
+.notice-new {
+    justify-content: center;
+    min-height: 150px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--parchment);
+    background: rgba(0, 0, 0, 0.15);
+    border: 2px dashed var(--gold-light);
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.notice-quill {
+    font-size: 28px;
+}
+
+/* The form sheet uses the normal input and choice styles */
+.sheet input {
+    margin-bottom: 4px;
+}
+
+.sheet .choices {
+    margin-bottom: 8px;
+}
+
+.sheet .primary {
+    width: 100%;
 }

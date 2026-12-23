@@ -5,8 +5,8 @@
 @inject NavigationManager Nav
 
 <div class="app">
-    @* The town screen is full screen, so it has no header. Every other page does. *@
-    @if (!IsHome)
+    @* The town and the quest board are full screen, so they have no header. Every other page does. *@
+    @if (!IsFullScreen)
     {
         <header class="app-header">
             @if (Game.HasTown)
@@ -23,8 +23,8 @@
 </div>
 
 @code {
-    // True on the town screen (the start page, address "").
-    private bool IsHome => Nav.ToBaseRelativePath(Nav.Uri) == "";
+    // True on the full-screen pages: the town (address "") and the quest board ("quests").
+    private bool IsFullScreen => Nav.ToBaseRelativePath(Nav.Uri) is "" or "quests";
 
     // The layout stays on screen while pages change, so it has to listen for navigation
     // to know when to show or hide the back link.

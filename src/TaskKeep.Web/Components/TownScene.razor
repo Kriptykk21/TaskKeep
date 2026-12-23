@@ -4,7 +4,7 @@
 @* The town view. A grass pattern fills the whole screen; the 8 × 8 land sits in the middle with
    the pond, trees, bushes, rocks and buildings on it, and the wild world all around. *@
 
-<div class="town-field" style="@iso.FieldStyle">
+<div class="town-field" style="@iso.FieldStyle" @ref="fieldElement">
     <div class="town-scene" style="@iso.SceneStyle" @ref="sceneElement">
         @* 1. The world behind the land. *@
         <TownScenery Size="Town.Map.Size" Front="false" />
@@ -161,12 +161,37 @@
     private IEnumerable<GridPosition> WaterTiles =>
         Town.Map.AllPositions().Where(p => Town.Map.TerrainAt(p) == Terrain.Water);
 
+    // ---------- Camera (dragging and zooming the town) ----------
+    // The camera itself lives in taskkeep.js; here we only connect it once the town is on screen.
+    private ElementReference fieldElement;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("taskKeep.initCamera", fieldElement);
+            }
+            catch (JSException)
+            {
+                // No camera: the town still works, it just can't be dragged or zoomed.
+            }
+        }
+    }
+
     // ---------- Following the mouse or finger ----------
     private ElementReference sceneElement;
     private bool dragging;
 
     private async Task PointerDown(PointerEventArgs e)
     {
+        // Only the left mouse button (button 0) moves the ghost; the others drag the map.
+        if (e.PointerType == "mouse" && e.Button != 0)
+        {
+            return;
+        }
+
         dragging = true;
         await MoveGhostTo(e);
     }
@@ -182,6 +207,11 @@
 
     private async Task PointerUp(PointerEventArgs e)
     {
+        if (e.PointerType == "mouse" && e.Button != 0)
+        {
+            return;
+        }
+
         dragging = false;
 
         if (await TileUnder(e) is not GridPosition tile)
@@ -191,8 +221,8 @@
 
         await OnGhostMoved.InvokeAsync(tile);
 
-        // Mouse: a click places it. Finger: lifting it only leaves the ghost there.
-        if (e.PointerType == "mouse" && GhostFits(tile))
+        // Mouse: a left click places it. Finger: lifting it only leaves the ghost there.
+        if (e.PointerType == "mouse" && e.Button == 0 && GhostFits(tile))
         {
             await OnTileSelected.InvokeAsync(tile);
         }
@@ -210,8 +240,18 @@
     private async Task<GridPosition?> TileUnder(PointerEventArgs e)
     {
         // Ask the browser where the scene is on screen right now: [left, top, width, height].
-        var rect = await JS.InvokeAsync<double[]>("taskKeep.rect", sceneElement);
-        if (rect[2] <= 0 || rect[3] <= 0)
+        // If the JavaScript helper is missing or fails, we just don't move the ghost.
+        double[] rect;
+        try
+        {
+            rect = await JS.InvokeAsync<double[]>("taskKeep.rect", sceneElement);
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+
+        if (rect.Length < 4 || rect[2] <= 0 || rect[3] <= 0)
         {
             return null;
         }

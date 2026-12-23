@@ -2,62 +2,94 @@
 @inject GameService Game
 @inject NavigationManager Nav
 
-<PageTitle>Quests – TaskKeep</PageTitle>
+<PageTitle>Quest Board – TaskKeep</PageTitle>
 
 @if (Game.Town is { } town)
 {
-    <section class="panel">
-        <h1>Quests</h1>
-        <p class="gold">Gold: @town.Gold</p>
+    <section class="board-page">
+        @* The carved sign at the top, with the way back and your gold *@
+        <header class="board-top">
+            <a class="board-back" href="">← Town</a>
+            <h1 class="board-sign">Quest Board</h1>
+            <span class="board-gold">🪙 @town.Gold</span>
+        </header>
 
-        <label for="quest-title">New quest</label>
-        <input id="quest-title" @bind="newTitle" @bind:event="oninput"
-               placeholder="e.g. Learn C# for 1 hour" maxlength="60" />
-
-        <span class="label">Size</span>
-        <div class="choices">
+        @* Today's limits as little wooden tags: how many quests of each size still pay gold *@
+        <div class="board-limits">
             @foreach (var size in Enum.GetValues<QuestSize>())
             {
-                <button type="button"
-                        class="choice @(size == newSize ? "selected" : "")"
-                        @onclick="() => newSize = size">
-                    <span>@size</span>
-                    <span class="choice-sub">@town.RemainingRewardsToday(size) left today</span>
-                </button>
+                <span class="limit-tag">@size: @town.RemainingRewardsToday(size)/@DailyLimits.For(size) left</span>
             }
         </div>
 
-        @if (errorMessage is not null)
-        {
-            <p class="error">@errorMessage</p>
-        }
-
-        <button type="button" class="primary" @onclick="AddQuest">Add quest</button>
-
         @if (rewardMessage is not null)
         {
-            <p class="reward @(rewardWasGold ? "" : "none")">@rewardMessage</p>
+            <p class="board-toast @(rewardWasGold ? "" : "none")">@rewardMessage</p>
         }
 
-        <h2>Active quests</h2>
-        @if (!town.ActiveQuests.Any())
+        @if (saveError is not null)
         {
-            <p class="empty">No active quests. Add one above!</p>
+            <p class="board-toast error-toast">@saveError</p>
         }
-        @foreach (var quest in town.ActiveQuests)
-        {
-            <QuestCard @key="quest.Id" Quest="quest" OnComplete="CompleteQuest" />
-        }
+
+        @* The posters: active quests, then the empty spot to post a new one *@
+        <div class="board-grid">
+            @foreach (var quest in town.ActiveQuests)
+            {
+                <QuestCard @key="quest.Id" Quest="quest" OnComplete="CompleteQuest" />
+            }
+
+            <button type="button" class="notice notice-new" @onclick="OpenForm">
+                <span class="notice-quill">🪶</span>
+                <span>Post a new quest</span>
+            </button>
+        </div>
 
         @if (town.CompletedQuests.Any())
         {
-            <h2>Completed</h2>
-            @foreach (var quest in town.CompletedQuests)
-            {
-                <QuestCard @key="quest.Id" Quest="quest" />
-            }
+            <h2 class="board-heading">Completed</h2>
+            <div class="board-grid">
+                @foreach (var quest in town.CompletedQuests.Reverse())
+                {
+                    <QuestCard @key="quest.Id" Quest="quest" />
+                }
+            </div>
         }
     </section>
+
+    @* The "post a new quest" form, as a parchment sheet sliding up *@
+    @if (formOpen)
+    {
+        <div class="sheet-backdrop" @onclick="CloseForm"></div>
+        <div class="sheet" role="dialog" aria-label="Post a new quest">
+            <button type="button" class="sheet-close" aria-label="Close" @onclick="CloseForm">✕</button>
+            <h2 class="sheet-title">Post a new quest</h2>
+
+            <label for="quest-title">What needs doing?</label>
+            <input id="quest-title" @bind="newTitle" @bind:event="oninput"
+                   placeholder="e.g. Learn C# for 1 hour" maxlength="60" />
+
+            <span class="label">Size</span>
+            <div class="choices">
+                @foreach (var size in Enum.GetValues<QuestSize>())
+                {
+                    <button type="button"
+                            class="choice @(size == newSize ? "selected" : "")"
+                            @onclick="() => newSize = size">
+                        <span>@size</span>
+                        <span class="choice-sub">@town.RemainingRewardsToday(size) left today</span>
+                    </button>
+                }
+            </div>
+
+            @if (errorMessage is not null)
+            {
+                <p class="error">@errorMessage</p>
+            }
+
+            <button type="button" class="primary" @onclick="AddQuest">Pin it to the board</button>
+        </div>
+    }
 }
 
 @code {
@@ -66,6 +98,8 @@
     private string? errorMessage;
     private string? rewardMessage;
     private bool rewardWasGold;
+    private string? saveError;
+    private bool formOpen;
 
     protected override void OnInitialized()
     {
@@ -73,6 +107,19 @@
         {
             Nav.NavigateTo("create");
         }
+    }
+
+    private void OpenForm()
+    {
+        formOpen = true;
+        errorMessage = null;
+        rewardMessage = null;
+    }
+
+    private void CloseForm()
+    {
+        formOpen = false;
+        errorMessage = null;
     }
 
     private async Task AddQuest()
@@ -86,9 +133,9 @@
         Game.Town!.AddQuest(newTitle, newSize);
         newTitle = "";
         errorMessage = null;
-        rewardMessage = null;
+        formOpen = false;
 
-        await Game.SaveAsync();
+        await Save();
     }
 
     // Called by a QuestCard when a quest is completed, with or without a photo.
@@ -111,8 +158,13 @@
             rewardMessage = $"Quest complete: +{gold} gold!";
         }
 
+        await Save();
+    }
+
+    private async Task Save()
+    {
         bool saved = await Game.SaveAsync();
-        errorMessage = saved
+        saveError = saved
             ? null
             : "Your device storage is full, so this couldn't be saved. Your progress may be lost when you close the app.";
     }
