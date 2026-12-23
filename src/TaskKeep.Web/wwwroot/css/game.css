@@ -546,7 +546,33 @@ input {
     pointer-events: none;
 }
 
-.building-hit {
+/* Trees, bushes, rocks and the lake */
+.town-prop {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    pointer-events: none;
+}
+
+.town-lake {
+    position: absolute;
+    pointer-events: none;
+}
+
+/* Symbol shown when a tree/bush/rock picture is missing */
+.prop-label {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    font-size: 18px;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.prop-symbol {
+    font-size: 48px;
+}
+
+/* Invisible tap zones over buildings and obstacles */
+.map-hit {
     position: absolute;
     transform: translate(-50%, -100%);
     background: transparent;
@@ -556,7 +582,7 @@ input {
     -webkit-tap-highlight-color: transparent;
 }
 
-    .building-hit:focus-visible {
+    .map-hit:focus-visible {
         outline: 2px solid var(--gold);
     }
 
@@ -963,4 +989,16 @@ input {
     border: none;
     border-radius: 8px;
     cursor: pointer;
+}
+
+/* Ghost name tag (when the building picture is missing) */
+.ghost-label.ok {
+    border-color: rgb(90, 170, 60);
+    box-shadow: 0 0 6px rgb(140, 230, 100);
+}
+
+.ghost-label.bad {
+    border-color: rgb(200, 60, 40);
+    box-shadow: 0 0 6px rgb(230, 70, 50);
+    opacity: 0.7;
 }

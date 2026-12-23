@@ -182,13 +182,80 @@ public class TownTests
     }
 
     [Fact]
-    public void FreePositions_LeaveOutPondAndBuildings()
+    public void FreePositions_LeaveOutPondObstaclesAndBuildings()
     {
         var town = CreateTown();
         town.Build(BuildingType.Farm, Middle);
 
-        // 64 tiles − 1 pond − 1 farm
-        Assert.Equal(62, town.FreePositions().Count());
+        // 64 tiles − 1 pond − the starting trees/bushes/rocks − 1 farm
+        int expected = 64 - 1 - town.Obstacles.Count - 1;
+        Assert.Equal(expected, town.FreePositions().Count());
+    }
+
+    // ---------- Wild land ----------
+
+    [Fact]
+    public void NewTown_StartsWithTheWildernessPattern()
+    {
+        var town = CreateTown();
+
+        Assert.Equal(Wilderness.Starting.Count, town.Obstacles.Count);
+        Assert.All(town.Obstacles, o => Assert.True(town.Map.IsBuildableGround(o.Position)));
+    }
+
+    [Fact]
+    public void Build_OnAnObstacle_Throws()
+    {
+        var town = CreateTown();
+        var tree = town.Obstacles.First(o => o.Kind == ObstacleKind.Tree);
+
+        Assert.False(town.CanPlaceAt(tree.Position));
+        Assert.Throws<InvalidOperationException>(() => town.Build(BuildingType.Farm, tree.Position));
+    }
+
+    [Theory]
+    [InlineData(ObstacleKind.Bush, 5)]
+    [InlineData(ObstacleKind.Tree, 15)]
+    [InlineData(ObstacleKind.Rock, 25)]
+    public void ClearObstacle_SpendsGold_AndFreesTheTile(ObstacleKind kind, int cost)
+    {
+        var town = CreateTown();
+        var obstacle = town.Obstacles.First(o => o.Kind == kind);
+
+        town.ClearObstacle(obstacle.Id);
+
+        Assert.Equal(50 - cost, town.Gold);
+        Assert.DoesNotContain(obstacle, town.Obstacles);
+        Assert.True(town.CanPlaceAt(obstacle.Position));
+    }
+
+    [Fact]
+    public void ClearObstacle_WithoutEnoughGold_Throws_AndKeepsIt()
+    {
+        var town = CreateTown();
+        town.Build(BuildingType.Farm, Middle);                       // 50 → 20
+        var rock = town.Obstacles.First(o => o.Kind == ObstacleKind.Rock); // costs 25
+
+        Assert.False(town.CanClear(rock.Id));
+        Assert.Throws<InvalidOperationException>(() => town.ClearObstacle(rock.Id));
+        Assert.Contains(rock, town.Obstacles);
+        Assert.Equal(20, town.Gold);
+    }
+
+    [Fact]
+    public void ClearObstacle_WithUnknownId_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => CreateTown().ClearObstacle(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void MoveBuilding_OntoAnObstacle_Throws()
+    {
+        var town = CreateTown();
+        var farm = town.Build(BuildingType.Farm, Middle);
+        var bush = town.Obstacles.First(o => o.Kind == ObstacleKind.Bush);
+
+        Assert.Throws<InvalidOperationException>(() => town.MoveBuilding(farm.Id, bush.Position));
     }
 
     // ---------- Moving ----------

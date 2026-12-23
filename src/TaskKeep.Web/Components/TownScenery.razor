@@ -1,0 +1,93 @@
+﻿@using TaskKeep.Core.Map
+@* The wild world around your land: forest, rocks, bushes and a big lake. Pure decoration:
+   it isn't saved and can't be tapped. Front="false" draws what is behind the land,
+   Front="true" what is in front of it, so things overlap in the right order.
+
+   Its parameters are simple values (an int and a bool). When they don't change, Blazor skips
+   re-drawing this component, which matters because it has a lot of pictures. *@
+
+@if (Front)
+{
+    @* The lake is flat, so it goes first: trees on its shore are drawn over it. *@
+    <img class="town-lake" src="@NatureArt.LakeImage" style="@iso.CenteredStyle(LakeCenter, LakeWidth, LakeHeight)" alt="" />
+}
+
+@foreach (var prop in PropsForThisLayer())
+{
+    <img class="town-prop" src="@prop.Image" style="@iso.PropStyle(prop.Position)" alt="" />
+}
+
+@code {
+    [Parameter] public int Size { get; set; } = TownMap.DefaultSize;
+    [Parameter] public bool Front { get; set; }
+
+    private IsoLayout iso = new(TownMap.DefaultSize);
+    private List<Prop> Props = new();
+
+    // The big lake sits below the land; its size is in pack pixels (about 5 × 3 tiles).
+    private GridPosition LakeCenter => new(Size + 3, Size + 4);
+    private const double LakeWidth = 1280;
+    private const double LakeHeight = 720;
+
+    private record Prop(GridPosition Position, string Image);
+
+    // Behind the land: depth below Size. In front: the rest.
+    private IEnumerable<Prop> PropsForThisLayer() =>
+        Props.Where(p => (IsoLayout.Depth(p.Position) >= Size) == Front);
+
+    protected override void OnParametersSet()
+    {
+        iso = new IsoLayout(Size);
+        Props = BuildScenery().OrderBy(p => IsoLayout.Depth(p.Position)).ToList();
+    }
+
+    // Walks over a big area around the land and decides, tile by tile, what grows there.
+    // It uses a hash instead of Random, so every player sees the same forest every time.
+    private IEnumerable<Prop> BuildScenery()
+    {
+        for (int y = -26; y <= Size + 25; y++)
+        {
+            for (int x = -26; x <= Size + 25; x++)
+            {
+                // Leave the land and a one-tile path around it empty.
+                if (x >= -1 && x <= Size && y >= -1 && y <= Size) continue;
+
+                // Only the part that can be on screen.
+                int across = x - y, down = x + y;
+                if (Math.Abs(across) > 22 || down < -22 || down > 2 * Size + 20) continue;
+
+                // No trees in the lake; lake plants on its shore.
+                int fromLake = Math.Max(Math.Abs(x - LakeCenter.X), Math.Abs(y - LakeCenter.Y));
+                if (fromLake <= 2) continue;
+
+                uint hash = Hash(x, y);
+                uint roll = hash % 100;
+                int variant = (int)(hash / 100);
+                var position = new GridPosition(x, y);
+
+                if (fromLake == 3)
+                {
+                    if (roll < 50) yield return new Prop(position, NatureArt.PlantImage(variant));
+                    continue;
+                }
+
+                if (roll < 28) yield return new Prop(position, NatureArt.ObstacleImage(ObstacleKind.Tree, variant));
+                else if (roll < 33) yield return new Prop(position, NatureArt.ObstacleImage(ObstacleKind.Rock, variant));
+                else if (roll < 41) yield return new Prop(position, NatureArt.ObstacleImage(ObstacleKind.Bush, variant));
+            }
+        }
+    }
+
+    // Mixes x and y into a number that looks random but is always the same for the same tile.
+    private static uint Hash(int x, int y)
+    {
+        unchecked
+        {
+            uint h = (uint)(x * 73856093) ^ (uint)(y * 19349663);
+            h ^= h >> 13;
+            h *= 0x5bd1e995;
+            h ^= h >> 15;
+            return h;
+        }
+    }
+}

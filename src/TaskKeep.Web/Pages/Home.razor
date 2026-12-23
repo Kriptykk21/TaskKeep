@@ -31,13 +31,14 @@
                 </div>
             </div>
         }
-        else if (message is not null && selected is null)
+        else if (message is not null && selected is null && selectedObstacle is null)
         {
             <p class="toast">@message</p>
         }
 
         <TownScene Town="town"
                    OnSelect="SelectBuilding"
+                   OnSelectObstacle="SelectObstacle"
                    Placing="IsPlacing"
                    GhostType="GhostTypeFor(town)"
                    GhostLevel="GhostLevelFor(town)"
@@ -54,6 +55,15 @@
                            Message="message"
                            OnUpgrade="b => Upgrade(b.Id)"
                            OnMove="StartMove"
+                           OnClose="CloseSheet" />
+        }
+
+        @if (selectedObstacle is not null)
+        {
+            <ObstacleSheet Obstacle="selectedObstacle"
+                           CanClear="town.CanClear(selectedObstacle.Id)"
+                           Message="message"
+                           OnClear="o => ClearObstacle(o.Id)"
                            OnClose="CloseSheet" />
         }
 
@@ -122,8 +132,9 @@
     private string? message;
     private bool confirmReset;
 
-    // The building whose panel is open. null = no panel.
+    // The building or obstacle whose panel is open. null = no panel.
     private Building? selected;
+    private Obstacle? selectedObstacle;
 
     // The Build menu and the settings panel.
     private bool buildMenuOpen;
@@ -152,15 +163,49 @@
     // Called by TownScene when a building is tapped.
     private void SelectBuilding(Building building)
     {
+        selectedObstacle = null;
         selected = building;
         message = null;
     }
 
-    // Called by the panel's ✕ button or the dark backdrop.
+    // Called by TownScene when a tree, bush or rock is tapped.
+    private void SelectObstacle(Obstacle obstacle)
+    {
+        selected = null;
+        selectedObstacle = obstacle;
+        message = null;
+    }
+
+    // Called by a panel's ✕ button or the dark backdrop.
     private void CloseSheet()
     {
         selected = null;
+        selectedObstacle = null;
         message = null;
+    }
+
+    // ---------- Clearing trees, bushes and rocks ----------
+
+    private async Task ClearObstacle(Guid obstacleId)
+    {
+        var town = Game.Town!;
+        var obstacle = town.GetObstacle(obstacleId);
+
+        try
+        {
+            town.ClearObstacle(obstacleId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            message = ex.Message;
+            return;
+        }
+
+        // The obstacle is gone, so close its panel and show the message over the town.
+        selectedObstacle = null;
+        message = $"You cleared a {obstacle.Kind.ToString().ToLowerInvariant()} for {obstacle.ClearCost} gold.";
+
+        await Game.SaveAsync();
     }
 
     // ---------- Building something new ----------
@@ -168,6 +213,7 @@
     private void OpenBuildMenu()
     {
         selected = null;
+        selectedObstacle = null;
         message = null;
         buildMenuOpen = true;
     }
@@ -298,6 +344,7 @@
     private void OpenSettings()
     {
         selected = null;
+        selectedObstacle = null;
         buildMenuOpen = false;
         CancelPlacing();
         settingsOpen = true;

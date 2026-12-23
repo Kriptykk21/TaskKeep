@@ -1,0 +1,59 @@
+﻿@using TaskKeep.Core.Map
+@* A panel that slides up when you tap a tree, bush or rock, with a button to clear it. *@
+
+<div class="sheet-backdrop" @onclick="() => OnClose.InvokeAsync()"></div>
+
+<div class="sheet" role="dialog" aria-label="@Name">
+    <button type="button" class="sheet-close" aria-label="Close"
+            @onclick="() => OnClose.InvokeAsync()">
+        ✕
+    </button>
+
+    @if (Message is not null)
+    {
+        <p class="reward">@Message</p>
+    }
+
+    <div class="building">
+        <div class="building-art">
+            @if (!imageMissing)
+            {
+                <img src="@NatureArt.ObstacleImage(Obstacle.Kind, Obstacle.Variant)" alt=""
+                     @onerror="() => imageMissing = true" />
+            }
+            else
+            {
+                <span class="prop-symbol">@NatureArt.Symbol(Obstacle.Kind)</span>
+            }
+        </div>
+
+        <div class="building-info">
+            <h3>@Name</h3>
+            <p class="building-desc">@Description</p>
+
+            <button class="btn" disabled="@(!CanClear)" @onclick="() => OnClear.InvokeAsync(Obstacle)">
+                Clear for @Obstacle.ClearCost gold
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Obstacle Obstacle { get; set; } = default!;
+    [Parameter] public bool CanClear { get; set; }
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public EventCallback<Obstacle> OnClear { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool imageMissing;
+
+    private string Name => Obstacle.Kind.ToString();
+
+    private string Description => Obstacle.Kind switch
+    {
+        ObstacleKind.Tree => "An old tree. Cut it down to make room for a building.",
+        ObstacleKind.Bush => "A wild bush. Quick and cheap to clear.",
+        ObstacleKind.Rock => "A heavy rock. It takes a strong crew to move it.",
+        _ => ""
+    };
+}

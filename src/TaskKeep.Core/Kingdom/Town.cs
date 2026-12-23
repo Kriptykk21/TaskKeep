@@ -16,6 +16,7 @@ public class Town
     // Private lists: only the Town can change them.
     private readonly List<Quest> _quests = new();
     private readonly List<Building> _buildings = new();
+    private readonly List<Obstacle> _obstacles = new();
 
     // The clock. Real time in the app, a fake clock in tests.
     private readonly TimeProvider _time;
@@ -30,6 +31,7 @@ public class Town
     // Read-only views for everyone else.
     public IReadOnlyList<Quest> Quests => _quests;
     public IReadOnlyList<Building> Buildings => _buildings;
+    public IReadOnlyList<Obstacle> Obstacles => _obstacles;
 
     public IEnumerable<Quest> ActiveQuests => _quests.Where(q => !q.IsCompleted);
     public IEnumerable<Quest> CompletedQuests => _quests.Where(q => q.IsCompleted);
@@ -39,7 +41,14 @@ public class Town
 
     private DateTime Today => _time.GetLocalNow().Date;
 
+    // A new town starts with the wild land: trees, bushes and rocks to clear.
     public Town(string name, Ruler ruler, TimeProvider? timeProvider = null)
+        : this(name, ruler, timeProvider, addWilderness: true)
+    {
+    }
+
+    // Private: loading a save uses this with addWilderness: false, because the save has its own.
+    private Town(string name, Ruler ruler, TimeProvider? timeProvider, bool addWilderness)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -50,7 +59,12 @@ public class Town
         Ruler = ruler ?? throw new ArgumentNullException(nameof(ruler));
         Gold = StartingGold;
         _time = timeProvider ?? TimeProvider.System;
-        // A new town has an empty field: no buildings yet.
+
+        // No buildings yet, but the land is wild.
+        if (addWilderness)
+        {
+            AddWilderness();
+        }
     }
 
     // ---------- Quests ----------
@@ -98,9 +112,11 @@ public class Town
 
     // ---------- Buildings: placing ----------
 
-    // True if a building may stand here: on the map, not water, nothing there yet.
+    // True if a building may stand here: on the map, not water, no building and no tree/bush/rock.
     public bool CanPlaceAt(GridPosition position) =>
-        Map.IsBuildableGround(position) && BuildingAt(position) is null;
+        Map.IsBuildableGround(position) &&
+        BuildingAt(position) is null &&
+        ObstacleAt(position) is null;
 
     // Every free tile, e.g. to light them up in placement mode.
     public IEnumerable<GridPosition> FreePositions() => Map.AllPositions().Where(CanPlaceAt);
@@ -180,6 +196,45 @@ public class Town
         building.Upgrade();
     }
 
+    // ---------- Obstacles: trees, bushes and rocks ----------
+
+    public Obstacle GetObstacle(Guid obstacleId) =>
+        _obstacles.FirstOrDefault(o => o.Id == obstacleId)
+        ?? throw new ArgumentException("No obstacle with this ID exists in this town.", nameof(obstacleId));
+
+    // The obstacle on this tile, or null if there is none.
+    public Obstacle? ObstacleAt(GridPosition position) =>
+        _obstacles.FirstOrDefault(o => o.Position == position);
+
+    public bool CanClear(Guid obstacleId) => Gold >= GetObstacle(obstacleId).ClearCost;
+
+    // Pays the gold and removes the obstacle, so the tile can be built on.
+    public void ClearObstacle(Guid obstacleId)
+    {
+        var obstacle = GetObstacle(obstacleId);
+
+        if (Gold < obstacle.ClearCost)
+        {
+            throw new InvalidOperationException(
+                $"Not enough gold: clearing this {obstacle.Kind} costs {obstacle.ClearCost}, you have {Gold}.");
+        }
+
+        Gold -= obstacle.ClearCost;
+        _obstacles.Remove(obstacle);
+    }
+
+    // Puts the starting trees, bushes and rocks on every tile of the pattern that is still free.
+    private void AddWilderness()
+    {
+        foreach (var (kind, position, variant) in Wilderness.Starting)
+        {
+            if (CanPlaceAt(position))
+            {
+                _obstacles.Add(new Obstacle(kind, position, variant));
+            }
+        }
+    }
+
     // ---------- Saving ----------
 
     // Copy the whole town into save data.
@@ -190,12 +245,13 @@ public class Town
         Ruler.Title,
         Gold,
         _quests.Select(q => q.ToSnapshot()).ToList(),
-        _buildings.Select(b => b.ToSnapshot()).ToList());
+        _buildings.Select(b => b.ToSnapshot()).ToList(),
+        _obstacles.Select(o => o.ToSnapshot()).ToList());
 
-    // Rebuild a whole town from save data. Also converts old saves (version 1 and 2).
+    // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
     {
-        var town = new Town(data.Name, new Ruler(data.RulerName, data.RulerTitle), timeProvider);
+        var town = new Town(data.Name, new Ruler(data.RulerName, data.RulerTitle), timeProvider, addWilderness: false);
         town.Gold = data.Gold;
         town._quests.AddRange(data.Quests.Select(Quest.FromSnapshot));
 
@@ -222,6 +278,26 @@ public class Town
             }
 
             town._buildings.Add(building);
+        }
+
+        if (data.Version < 4)
+        {
+            // Saves from before version 4 had no wild land: give them the starting pattern,
+            // but only on tiles their buildings don't already use.
+            town.AddWilderness();
+        }
+        else
+        {
+            foreach (var saved in data.Obstacles ?? new List<ObstacleSnapshot>())
+            {
+                var obstacle = Obstacle.FromSnapshot(saved);
+
+                // Skip broken data: off the map, on water, or on a tile that is already used.
+                if (town.CanPlaceAt(obstacle.Position))
+                {
+                    town._obstacles.Add(obstacle);
+                }
+            }
         }
 
         return town;

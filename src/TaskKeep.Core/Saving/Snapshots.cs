@@ -1,5 +1,6 @@
 ﻿using TaskKeep.Core.Buildings;
 using TaskKeep.Core.Kingdom;
+using TaskKeep.Core.Map;
 using TaskKeep.Core.Quests;
 
 namespace TaskKeep.Core.Saving;
@@ -23,6 +24,13 @@ public record BuildingSnapshot(
     int X = -1,                   // Version 3. -1 means "no position saved" →
     int Y = -1);                  //            the town finds a free tile when loading.
 
+public record ObstacleSnapshot(       // Version 4.
+    Guid Id,
+    ObstacleKind Kind,
+    int X,
+    int Y,
+    int Variant);
+
 public record TownSnapshot(
     int Version,
     string Name,
@@ -30,10 +38,12 @@ public record TownSnapshot(
     RulerTitle RulerTitle,
     int Gold,
     List<QuestSnapshot> Quests,
-    List<BuildingSnapshot> Buildings)
+    List<BuildingSnapshot> Buildings,
+    List<ObstacleSnapshot>? Obstacles = null)  // Version 4. Old saves don't have it → null.
 {
     // Version 1: first release.
     // Version 2: added photo proof on quests.
     // Version 3: buildings have an ID and a position on the map; several of each type allowed.
-    public const int CurrentVersion = 3;
+    // Version 4: trees, bushes and rocks on the land that can be cleared.
+    public const int CurrentVersion = 4;
 }

@@ -20,9 +20,10 @@ The licence allows changes as long as they are credited and documented. These ar
    - Level 4: market stand + bread, plus a market table with apples
    - Level 5: the same as level 4, plus a second market table with fish
 5. **Grass background (`grass-pattern.webp`)** is a small repeating picture cut out of a field of the pack's grass tiles, scaled down to 256 × 128 px.
-6. No colours, outlines or shapes of the original art were changed.
+6. **Trees, bushes, rocks and lake plants (`nature/`)** are pack pictures resized (trees 80%, bushes and plants 75%, rocks 55%), placed bottom-centred on a 256 × 300 px transparent canvas, converted to WebP and renamed (`tree-0.webp` …).
+7. No colours, outlines or shapes of the original art were changed.
 
-The pond picture (`tile-water.webp`) is not from the pack: it was drawn for TaskKeep in a matching style.
+The pond (`tile-water.webp`) and the big lake (`nature/lake.webp`) are not from the pack: they were drawn for TaskKeep in a matching style.
 
 ### Which pack image is used for each level
 

@@ -87,6 +87,42 @@ public class SaveLoadTests
     }
 
     [Fact]
+    public void RoundTrip_KeepsObstacles_AndClearedOnesStayGone()
+    {
+        var original = CreatePlayedTown();
+        var cleared = original.Obstacles.First(o => o.Kind == ObstacleKind.Bush);
+        original.ClearObstacle(cleared.Id);
+
+        var loaded = Town.FromSnapshot(original.ToSnapshot());
+
+        Assert.Equal(original.Obstacles.Count, loaded.Obstacles.Count);
+        Assert.Null(loaded.ObstacleAt(cleared.Position));
+        for (int i = 0; i < original.Obstacles.Count; i++)
+        {
+            Assert.Equal(original.Obstacles[i].Id, loaded.Obstacles[i].Id);
+            Assert.Equal(original.Obstacles[i].Kind, loaded.Obstacles[i].Kind);
+            Assert.Equal(original.Obstacles[i].Position, loaded.Obstacles[i].Position);
+            Assert.Equal(original.Obstacles[i].Variant, loaded.Obstacles[i].Variant);
+        }
+    }
+
+    [Fact]
+    public void Load_Version3Save_GetsTheWilderness_AroundItsBuildings()
+    {
+        // A version 3 save: a Farm on a tile where the wilderness would put a tree, and no obstacles.
+        var treeSpot = Wilderness.Starting.First(w => w.Kind == ObstacleKind.Tree).Position;
+        var data = EmptySave(new BuildingSnapshot(BuildingType.Farm, 1, Guid.NewGuid(), treeSpot.X, treeSpot.Y))
+            with
+        { Version = 3 };
+
+        var loaded = Town.FromSnapshot(data);
+
+        Assert.Equal(treeSpot, loaded.Buildings.Single().Position);   // the farm keeps its tile
+        Assert.Null(loaded.ObstacleAt(treeSpot));                      // no tree on top of it
+        Assert.Equal(Wilderness.Starting.Count - 1, loaded.Obstacles.Count);
+    }
+
+    [Fact]
     public void Load_WithBrokenLevel_ClampsToMax()
     {
         var data = EmptySave(new BuildingSnapshot(BuildingType.Market, 99, Guid.NewGuid(), 4, 4));
