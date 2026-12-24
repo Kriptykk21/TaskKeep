@@ -108,6 +108,16 @@
                         aria-label="@building.Type level @building.Level"
                         @onclick="() => OnSelect.InvokeAsync(building)"></button>
             }
+
+            @* 6c. A bubble over every farm with a harvest waiting. Tap it to collect. *@
+            @foreach (var building in Town.ReadyHarvests)
+            {
+                <button type="button" class="harvest-bubble" style="@iso.BubbleStyle(building.Position)"
+                        aria-label="Harvest @building.HarvestAmount gold from your @building.Type"
+                        @onclick="() => OnHarvest.InvokeAsync(building)">
+                    🌾 +@building.HarvestAmount
+                </button>
+            }
         }
     </div>
 
@@ -126,6 +136,9 @@
     [Parameter, EditorRequired] public Town Town { get; set; } = default!;
     [Parameter] public EventCallback<Building> OnSelect { get; set; }
     [Parameter] public EventCallback<Obstacle> OnSelectObstacle { get; set; }
+
+    // Tapping a harvest bubble.
+    [Parameter] public EventCallback<Building> OnHarvest { get; set; }
 
     // ---------- Placement mode ----------
     [Parameter] public bool Placing { get; set; }

@@ -41,6 +41,7 @@
         <TownScene Town="town"
                    OnSelect="SelectBuilding"
                    OnSelectObstacle="SelectObstacle"
+                   OnHarvest="b => Harvest(b.Id)"
                    Placing="IsPlacing"
                    GhostType="GhostTypeFor(town)"
                    GhostLevel="GhostLevelFor(town)"
@@ -57,6 +58,8 @@
                            Message="message"
                            OnUpgrade="b => Upgrade(b.Id)"
                            OnMove="StartMove"
+                           HarvestReady="town.IsHarvestReady(selected.Id)"
+                           OnHarvest="b => Harvest(b.Id)"
                            OnClose="CloseSheet" />
         }
 
@@ -318,6 +321,27 @@
         {
             await Game.SaveAsync();
         }
+    }
+
+    // ---------- Daily harvest ----------
+
+    // Called by a harvest bubble on the map, or the Harvest button in the panel.
+    private async Task Harvest(Guid buildingId)
+    {
+        var town = Game.Town!;
+
+        try
+        {
+            int gold = town.Harvest(buildingId);
+            message = $"+{gold} gold from your {town.GetBuilding(buildingId).Type}!";
+        }
+        catch (InvalidOperationException ex)
+        {
+            message = ex.Message;
+            return;
+        }
+
+        await Game.SaveAsync();
     }
 
     // ---------- Upgrading ----------

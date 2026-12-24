@@ -6,15 +6,22 @@
    Its parameters are simple values (an int and a bool). When they don't change, Blazor skips
    re-drawing this component, which matters because it has a lot of pictures. *@
 
-@if (Front)
+@* If the pictures aren't available (e.g. on the live site before the art is allowed on GitHub),
+   the first picture that fails switches the whole scenery off, instead of showing hundreds of
+   broken-image icons. The plain grass is enough then. *@
+@if (!artMissing)
 {
-    @* The lake is flat, so it goes first: trees on its shore are drawn over it. *@
-    <img class="town-lake" src="@NatureArt.LakeImage" style="@iso.CenteredStyle(LakeCenter, LakeWidth, LakeHeight)" alt="" />
-}
+    @if (Front)
+    {
+        @* The lake is flat, so it goes first: trees on its shore are drawn over it. *@
+        <img class="town-lake" src="@NatureArt.LakeImage" style="@iso.CenteredStyle(LakeCenter, LakeWidth, LakeHeight)"
+             alt="" @onerror="ArtFailed" />
+    }
 
-@foreach (var prop in PropsForThisLayer())
-{
-    <img class="town-prop" src="@prop.Image" style="@iso.PropStyle(prop.Position)" alt="" />
+    @foreach (var prop in PropsForThisLayer())
+    {
+        <img class="town-prop" src="@prop.Image" style="@iso.PropStyle(prop.Position)" alt="" @onerror="ArtFailed" />
+    }
 }
 
 @code {
@@ -22,6 +29,14 @@
     [Parameter] public bool Front { get; set; }
 
     private IsoLayout iso = new(TownMap.DefaultSize);
+
+    // Becomes true as soon as one scenery picture can't be loaded.
+    private bool artMissing;
+
+    private void ArtFailed()
+    {
+        artMissing = true;
+    }
     private List<Prop> Props = new();
 
     // The big lake sits below the land; its size is in pack pixels (about 5 × 3 tiles).

@@ -25,6 +25,26 @@ public class Building
 
     public bool IsMaxLevel => Level >= MaxLevel;
 
+    // ---------- Daily harvest ----------
+
+    // True for buildings that give gold once a day (the Farm).
+    public bool Produces => Harvests.Produces(Type);
+
+    // What today's harvest is worth at the current level (0 if it doesn't produce).
+    public int HarvestAmount => Harvests.AmountFor(Type, Level);
+
+    // What the harvest will be worth after the next upgrade (same as now at max level).
+    public int NextHarvestAmount => Harvests.AmountFor(Type, Math.Min(Level + 1, MaxLevel));
+
+    // The day of the last harvest, or null if it was never harvested.
+    // Checking whether today's harvest is ready is the Town's job, because the Town knows the date.
+    public DateTime? LastHarvest { get; private set; }
+
+    public void MarkHarvested(DateTime day)
+    {
+        LastHarvest = day.Date;
+    }
+
     public int BaseCost => BaseCostFor(Type);
 
     // What the first copy of a building type costs to build.
@@ -68,7 +88,7 @@ public class Building
     }
 
     // Copy this building into save data.
-    public BuildingSnapshot ToSnapshot() => new(Type, Level, Id, Position.X, Position.Y);
+    public BuildingSnapshot ToSnapshot() => new(Type, Level, Id, Position.X, Position.Y, LastHarvest);
 
     // Rebuild a building from save data. Clamp keeps broken saves inside 1–5.
     // The Town checks afterwards that the position is really free.
@@ -76,6 +96,7 @@ public class Building
         new(data.Type, new GridPosition(data.X, data.Y))
         {
             Id = data.Id == Guid.Empty ? Guid.NewGuid() : data.Id,
-            Level = Math.Clamp(data.Level, 1, MaxLevel)
+            Level = Math.Clamp(data.Level, 1, MaxLevel),
+            LastHarvest = data.LastHarvest?.Date
         };
 }

@@ -23,7 +23,8 @@ public record BuildingSnapshot(
     int Level,
     Guid Id = default,            // Version 3. Old saves don't have it → a new ID is made when loading.
     int X = -1,                   // Version 3. -1 means "no position saved" →
-    int Y = -1);                  //            the town finds a free tile when loading.
+    int Y = -1,                   //            the town finds a free tile when loading.
+    DateTime? LastHarvest = null);// Version 6. Old saves don't have it → the harvest is ready right away.
 
 public record ObstacleSnapshot(       // Version 4.
     Guid Id,
@@ -47,5 +48,6 @@ public record TownSnapshot(
     // Version 3: buildings have an ID and a position on the map; several of each type allowed.
     // Version 4: trees, bushes and rocks on the land that can be cleared.
     // Version 5: quests can have a picture.
-    public const int CurrentVersion = 5;
+    // Version 6: farms give a daily harvest; buildings remember their last harvest day.
+    public const int CurrentVersion = 6;
 }

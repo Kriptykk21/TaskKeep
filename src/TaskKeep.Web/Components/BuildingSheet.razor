@@ -18,6 +18,31 @@
                   CanUpgrade="CanUpgrade"
                   OnUpgrade="OnUpgrade" />
 
+    @* Buildings with a job: the Farm gives a daily harvest *@
+    @if (Building.Produces)
+    {
+        <div class="building-job">
+            <p class="building-job-text">
+                🌾 Gives <strong>@Building.HarvestAmount gold</strong> every day.
+                @if (!Building.IsMaxLevel)
+                {
+                    <span>Next level: @Building.NextHarvestAmount gold.</span>
+                }
+            </p>
+
+            @if (HarvestReady)
+            {
+                <button type="button" class="btn harvest-btn" @onclick="() => OnHarvest.InvokeAsync(Building)">
+                    Harvest +@Building.HarvestAmount gold
+                </button>
+            }
+            else
+            {
+                <p class="building-job-wait">Harvested today. The next harvest is ready tomorrow.</p>
+            }
+        </div>
+    }
+
     <button type="button" class="secondary-btn" @onclick="() => OnMove.InvokeAsync(Building)">
         Move this building
     </button>
@@ -33,5 +58,9 @@
 
     [Parameter] public EventCallback<Building> OnUpgrade { get; set; }
     [Parameter] public EventCallback<Building> OnMove { get; set; }
+
+    // Daily harvest (only used for buildings that produce).
+    [Parameter] public bool HarvestReady { get; set; }
+    [Parameter] public EventCallback<Building> OnHarvest { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 }

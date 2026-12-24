@@ -1314,3 +1314,76 @@ input {
     border: 2px solid var(--gold);
     border-radius: 6px;
 }
+
+/* ---------- Daily harvest ---------- */
+
+/* Bubble floating over a farm with a harvest waiting */
+.harvest-bubble {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    padding: 3px 8px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--wood);
+    background: var(--gold-light);
+    border: 2px solid var(--wood);
+    border-radius: 999px;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+    animation: bubble-bob 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes bubble-bob {
+    from {
+        transform: translate(-50%, -100%);
+    }
+
+    to {
+        transform: translate(-50%, calc(-100% - 6px));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .harvest-bubble {
+        animation: none;
+    }
+}
+
+/* The "job" box in the building panel */
+.building-job {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: #fffaf0;
+    border: 2px solid var(--parchment-dark);
+    border-radius: 10px;
+}
+
+.building-job-text {
+    margin: 0;
+    font-size: 14px;
+}
+
+    .building-job-text span {
+        color: var(--ink-soft);
+    }
+
+.building-job-wait {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--ink-soft);
+}
+
+.building-job .harvest-btn {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 10px;
+    font: inherit;
+    font-weight: 700;
+    color: var(--wood);
+    background: var(--gold);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}

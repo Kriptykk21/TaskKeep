@@ -147,6 +147,13 @@ public class Town
 
         Gold -= cost;
         var building = new Building(type, position);
+
+        // A new farm needs a day to grow: its first harvest is ready tomorrow.
+        if (building.Produces)
+        {
+            building.MarkHarvested(Today);
+        }
+
         _buildings.Add(building);
         return building;
     }
@@ -195,6 +202,37 @@ public class Town
 
         Gold -= cost;
         building.Upgrade();
+    }
+
+    // ---------- Daily harvest ----------
+
+    // True when this building produces and hasn't been harvested today.
+    // Missed days don't pile up: there is at most one harvest waiting.
+    public bool IsHarvestReady(Guid buildingId) => IsHarvestReady(GetBuilding(buildingId));
+
+    private bool IsHarvestReady(Building building) =>
+        building.Produces &&
+        (building.LastHarvest is not DateTime last || last.Date < Today);
+
+    // Every building with a harvest waiting, e.g. to show a bubble over it.
+    public IEnumerable<Building> ReadyHarvests => _buildings.Where(IsHarvestReady);
+
+    // Collects today's harvest: adds the gold and returns how much it was.
+    public int Harvest(Guid buildingId)
+    {
+        var building = GetBuilding(buildingId);
+
+        if (!IsHarvestReady(building))
+        {
+            throw new InvalidOperationException(building.Produces
+                ? $"Your {building.Type} was already harvested today. Come back tomorrow!"
+                : $"A {building.Type} doesn't give a harvest.");
+        }
+
+        int gold = building.HarvestAmount;
+        Gold += gold;
+        building.MarkHarvested(Today);
+        return gold;
     }
 
     // ---------- Obstacles: trees, bushes and rocks ----------

@@ -86,6 +86,10 @@ public sealed class IsoLayout
     public string PropHitStyle(GridPosition p) =>
         Box(TileLeft(p) + HalfWidth, TileTop(p) + PropFoot, TileSize * 0.6, TileSize * 0.75);
 
+    // The harvest bubble floats above a building (bottom centre, like buildings).
+    public string BubbleStyle(GridPosition p) =>
+        Box(TileLeft(p) + HalfWidth, TileTop(p) + BuildingFoot - 380, null);
+
     // A flat picture (like a lake) centred on a tile, size in pack pixels.
     public string CenteredStyle(GridPosition p, double width, double height) =>
         Box(TileLeft(p) + HalfWidth - width / 2, TileTop(p) + FaceTop + FaceHeight / 2 - height / 2, width, height);
