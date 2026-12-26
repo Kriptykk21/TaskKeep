@@ -1,0 +1,193 @@
+﻿@page "/chronicle"
+@inject GameService Game
+@inject NavigationManager Nav
+
+<PageTitle>Chronicle – TaskKeep</PageTitle>
+
+@if (Game.Town is { } town)
+{
+    <section class="board-page chronicle">
+        <header class="board-top">
+            <a class="board-back" href="">← Town</a>
+            <h1 class="board-sign">Chronicle</h1>
+            <span class="board-gold">🪙 @town.Gold</span>
+        </header>
+
+        @if (message is not null)
+        {
+            <p class="board-toast">@message</p>
+        }
+
+        @* What the Castle allows *@
+        <p class="chronicle-castle">
+            @if (town.CastleLevel == 0)
+            {
+                <span>🏰 Build a Castle to claim your achievements.</span>
+            }
+            else
+            {
+                <span>🏰 Your Castle (level @town.CastleLevel) lets you claim tier 1–@town.CastleLevel.</span>
+            }
+        </p>
+
+        @* The title shown in the banner *@
+        <div class="chronicle-page">
+            <h2 class="chronicle-heading">Your title</h2>
+            <p class="chronicle-current">@town.FullTitle</p>
+
+            @if (town.Claimed.Any())
+            {
+                <div class="title-choices">
+                    <button type="button" class="title-choice @(town.ChosenTitle is null ? "selected" : "")"
+                            @onclick="() => ChooseTitle(null)">
+                        No title
+                    </button>
+
+                    @foreach (var achievement in Enum.GetValues<Achievement>().Where(town.IsClaimed))
+                    {
+                        <button type="button"
+                                class="title-choice @(town.ChosenTitle == achievement ? "selected" : "")"
+                                @onclick="() => ChooseTitle(achievement)">
+                            @Achievements.Title(achievement)
+                        </button>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="chronicle-hint">Claim an achievement to unlock your first title.</p>
+            }
+        </div>
+
+        @* All achievements with their progress *@
+        <div class="chronicle-page">
+            <h2 class="chronicle-heading">Achievements</h2>
+
+            <ul class="achievement-list">
+                @foreach (var achievement in Enum.GetValues<Achievement>())
+                {
+                    int goal = Achievements.Goal(achievement);
+                    int progress = town.ProgressOf(achievement);
+                    int tier = Achievements.Tier(achievement);
+
+                    <li class="achievement @(town.IsClaimed(achievement) ? "claimed" : "") @(town.IsAchieved(achievement) ? "achieved" : "")">
+                        <span class="achievement-tier" title="Tier @tier">@Roman(tier)</span>
+
+                        <div class="achievement-info">
+                            <span class="achievement-name">@AchievementText.Name(achievement)</span>
+                            <span class="achievement-desc">@AchievementText.Description(achievement)</span>
+
+                            @if (goal > 1)
+                            {
+                                <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="@goal" aria-valuenow="@progress">
+                                    <div class="progress-fill" style="@ProgressStyle(progress, goal)"></div>
+                                </div>
+                                <span class="achievement-count">@progress / @goal</span>
+                            }
+                        </div>
+
+                        <div class="achievement-action">
+                            @if (town.IsClaimed(achievement))
+                            {
+                                <span class="achievement-done">Claimed ✓</span>
+                            }
+                            else if (town.CanClaim(achievement))
+                            {
+                                <button type="button" class="forge-buy" @onclick="() => Claim(achievement)">
+                                    Claim 🪙 @Achievements.Reward(achievement)
+                                </button>
+                            }
+                            else if (town.IsAchieved(achievement))
+                            {
+                                <span class="achievement-lock">Needs Castle @tier</span>
+                            }
+                            else
+                            {
+                                <span class="achievement-lock">🪙 @Achievements.Reward(achievement)</span>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+        </div>
+
+        @* Lifetime numbers *@
+        <div class="chronicle-page">
+            <h2 class="chronicle-heading">Your story so far</h2>
+            <dl class="chronicle-stats">
+                <div><dt>Quests completed</dt><dd>@town.CompletedQuests.Count()</dd></div>
+                <div><dt>Big quests</dt><dd>@town.CompletedQuests.Count(q => q.Size == QuestSize.Big)</dd></div>
+                <div><dt>Wild land cleared</dt><dd>@town.ObstaclesCleared</dd></div>
+                <div><dt>Harvests</dt><dd>@town.HarvestsCollected</dd></div>
+                <div><dt>Best habit streak</dt><dd>@town.BestHabitStreak days</dd></div>
+                <div><dt>Buildings</dt><dd>@town.Buildings.Count</dd></div>
+            </dl>
+        </div>
+
+        @* Every proof photo, like pictures glued into a diary *@
+        @if (town.CompletedQuests.Any(q => q.HasProof))
+        {
+            <div class="chronicle-page">
+                <h2 class="chronicle-heading">Proof gallery</h2>
+                <div class="gallery">
+                    @foreach (var quest in town.CompletedQuests.Where(q => q.HasProof).Reverse())
+                    {
+                        <figure class="gallery-item">
+                            <img src="@quest.ProofPhoto" alt="Proof photo for @quest.Title" />
+                            <figcaption>@quest.Title</figcaption>
+                        </figure>
+                    }
+                </div>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private string? message;
+
+    protected override void OnInitialized()
+    {
+        if (!Game.HasTown)
+        {
+            Nav.NavigateTo("create");
+        }
+    }
+
+    private async Task Claim(Achievement achievement)
+    {
+        try
+        {
+            int gold = Game.Town!.Claim(achievement);
+            message = $"Achievement claimed: +{gold} gold and the title \"{Achievements.Title(achievement)}\"!";
+        }
+        catch (InvalidOperationException ex)
+        {
+            message = ex.Message;
+            return;
+        }
+
+        await Game.SaveAsync();
+    }
+
+    private async Task ChooseTitle(Achievement? achievement)
+    {
+        Game.Town!.ChooseTitle(achievement);
+        message = null;
+        await Game.SaveAsync();
+    }
+
+    // Tier 1–5 as Roman numbers, for a medieval look.
+    private static string Roman(int tier) => tier switch
+    {
+        1 => "I",
+        2 => "II",
+        3 => "III",
+        4 => "IV",
+        5 => "V",
+        _ => tier.ToString()
+    };
+
+    private static string ProgressStyle(int progress, int goal) =>
+        "width: " + (progress * 100 / Math.Max(goal, 1)) + "%;";
+}

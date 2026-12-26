@@ -53,7 +53,12 @@ public record TownSnapshot(
     List<BuildingSnapshot> Buildings,
     List<ObstacleSnapshot>? Obstacles = null,  // Version 4. Old saves don't have it → null.
     List<HabitSnapshot>? Habits = null,        // Version 7. Old saves don't have it → no habits.
-    List<Perk>? Perks = null)                  // Version 8. The forge upgrades bought so far.
+    List<Perk>? Perks = null,                  // Version 8. The forge upgrades bought so far.
+    int ObstaclesCleared = 0,                  // Version 9. Lifetime counts for achievements…
+    int HarvestsCollected = 0,
+    int BestHabitStreak = 0,
+    List<Achievement>? Claimed = null,         // …the achievements claimed at the Castle…
+    Achievement? ChosenTitle = null)           // …and the title shown in the banner.
 {
     // Version 1: first release.
     // Version 2: added photo proof on quests.
@@ -63,5 +68,6 @@ public record TownSnapshot(
     // Version 6: farms give a daily harvest; buildings remember their last harvest day.
     // Version 7: daily habits (repeating quests), unlocked by the Tavern.
     // Version 8: forge upgrades (perks) from the Blacksmith.
-    public const int CurrentVersion = 8;
+    // Version 9: achievements and titles from the Castle.
+    public const int CurrentVersion = 9;
 }

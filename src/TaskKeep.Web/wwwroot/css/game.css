@@ -1547,4 +1547,216 @@ input {
 .forge-lock {
     color: var(--ink-soft);
 }
- 
+
+/* ---------- Castle and chronicle ---------- */
+
+.castle-bubble {
+    background: var(--gold);
+}
+
+.chronicle-castle {
+    margin: 14px 0 0;
+    text-align: center;
+    font-size: 14px;
+    color: var(--parchment-dark);
+}
+
+/* Each section is a parchment page */
+.chronicle-page {
+    margin-top: 18px;
+    padding: 14px 16px;
+    color: var(--ink);
+    background: var(--parchment);
+    border-radius: 6px;
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+}
+
+.chronicle-heading {
+    margin: 0 0 10px;
+    font-family: Cinzel, Georgia, serif;
+    font-size: 18px;
+    color: var(--red);
+}
+
+.chronicle-current {
+    margin: 0 0 10px;
+    font-family: Cinzel, Georgia, serif;
+    font-weight: 700;
+}
+
+.chronicle-hint {
+    margin: 0;
+    font-size: 14px;
+    color: var(--ink-soft);
+}
+
+.title-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.title-choice {
+    min-height: 36px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    background: #fffaf0;
+    border: 2px solid var(--parchment-dark);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+    .title-choice.selected {
+        color: var(--wood);
+        background: var(--gold);
+        border-color: var(--gold);
+    }
+
+.achievement-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.achievement {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: #fffaf0;
+    border: 1px solid var(--parchment-dark);
+    border-radius: 8px;
+}
+
+    .achievement.achieved {
+        border-color: var(--gold);
+    }
+
+    .achievement.claimed {
+        opacity: 0.7;
+    }
+
+/* Wax-seal style tier badge with a Roman number */
+.achievement-tier {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Cinzel, Georgia, serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--parchment);
+    background: var(--red);
+    border-radius: 50%;
+}
+
+.achievement-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.achievement-name {
+    font-family: Cinzel, Georgia, serif;
+    font-weight: 700;
+}
+
+.achievement-desc,
+.achievement-count {
+    font-size: 13px;
+    color: var(--ink-soft);
+}
+
+.progress {
+    height: 6px;
+    margin-top: 4px;
+    background: var(--parchment-dark);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: var(--gold);
+}
+
+.achievement-action {
+    flex: 0 0 auto;
+}
+
+.achievement-done {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--gold-text);
+}
+
+.achievement-lock {
+    font-size: 12px;
+    color: var(--ink-soft);
+}
+
+.chronicle-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 8px;
+    margin: 0;
+}
+
+    .chronicle-stats div {
+        padding: 8px 10px;
+        background: #fffaf0;
+        border-radius: 6px;
+    }
+
+    .chronicle-stats dt {
+        font-size: 12px;
+        color: var(--ink-soft);
+    }
+
+    .chronicle-stats dd {
+        margin: 2px 0 0;
+        font-family: Cinzel, Georgia, serif;
+        font-size: 20px;
+        font-weight: 700;
+    }
+
+.gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px;
+}
+
+.gallery-item {
+    margin: 0;
+    padding: 6px 6px 8px;
+    background: #fffaf0;
+    border-radius: 3px;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.2);
+}
+
+    .gallery-item img {
+        width: 100%;
+        aspect-ratio: 1;
+        object-fit: cover;
+        border-radius: 2px;
+    }
+
+    .gallery-item figcaption {
+        margin-top: 4px;
+        font-size: 12px;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
+
+/* The Chronicle button in the settings panel */
+.sheet .secondary-btn {
+    margin-top: 16px;
+}

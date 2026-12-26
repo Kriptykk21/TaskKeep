@@ -19,6 +19,7 @@ public class Town
     private readonly List<Obstacle> _obstacles = new();
     private readonly List<Habit> _habits = new();
     private readonly HashSet<Perk> _perks = new();
+    private readonly HashSet<Achievement> _claimed = new();
 
     // The clock. Real time in the app, a fake clock in tests.
     private readonly TimeProvider _time;
@@ -36,12 +37,23 @@ public class Town
     public IReadOnlyList<Obstacle> Obstacles => _obstacles;
     public IReadOnlyList<Habit> Habits => _habits;
     public IReadOnlyCollection<Perk> Perks => _perks;
+    public IReadOnlyCollection<Achievement> Claimed => _claimed;
+
+    // Lifetime counts that can't be worked out from the lists (cleared obstacles are gone, for example).
+    public int ObstaclesCleared { get; private set; }
+    public int HarvestsCollected { get; private set; }
+    public int BestHabitStreak { get; private set; }
+
+    // The achievement whose title is shown in the banner, or null for none.
+    public Achievement? ChosenTitle { get; private set; }
 
     public IEnumerable<Quest> ActiveQuests => _quests.Where(q => !q.IsCompleted);
     public IEnumerable<Quest> CompletedQuests => _quests.Where(q => q.IsCompleted);
 
-    // For example "Queen Aura of Emberhold".
-    public string FullTitle => $"{Ruler.DisplayName} of {Name}";
+    // For example "Queen Aura of Emberhold", or with a title: "Queen Aura the Builder of Emberhold".
+    public string FullTitle => ChosenTitle is Achievement title
+        ? $"{Ruler.DisplayName} {Achievements.Title(title)} of {Name}"
+        : $"{Ruler.DisplayName} of {Name}";
 
     private DateTime Today => _time.GetLocalNow().Date;
 
@@ -164,6 +176,7 @@ public class Town
         int gold = RemainingRewardsToday(habit.Size) > 0 ? habit.GoldReward : 0;
         habit.MarkDone(Today, gold);
         Gold += gold;
+        BestHabitStreak = Math.Max(BestHabitStreak, habit.Streak);
         return gold;
     }
 
@@ -273,6 +286,82 @@ public class Town
         building.Upgrade();
     }
 
+    // ---------- Achievements and titles (claimed at the Castle) ----------
+
+    // The level of the town's best Castle (0 without one). It decides which tiers can be claimed.
+    public int CastleLevel =>
+        _buildings.Where(b => b.Type == BuildingType.Castle).Select(b => b.Level).DefaultIfEmpty(0).Max();
+
+    // How far along an achievement is: the current number, capped at the goal.
+    public int ProgressOf(Achievement achievement)
+    {
+        int current = achievement switch
+        {
+            Achievement.FirstSteps or Achievement.Diligent or Achievement.Legendary =>
+                _quests.Count(q => q.IsCompleted),
+            Achievement.Builder => _buildings.Count,
+            Achievement.Woodcutter => ObstaclesCleared,
+            Achievement.Steadfast => BestHabitStreak,
+            Achievement.Farmer => HarvestsCollected,
+            Achievement.Brave => _quests.Count(q => q.IsCompleted && q.Size == QuestSize.Big),
+            Achievement.TamerOfTheWild => ObstaclesCleared > 0 && _obstacles.Count == 0 ? 1 : 0,
+            Achievement.Magnificent => Enum.GetValues<BuildingType>()
+                .Count(type => _buildings.Any(b => b.Type == type && b.IsMaxLevel)),
+            _ => 0
+        };
+
+        return Math.Min(current, Achievements.Goal(achievement));
+    }
+
+    public bool IsAchieved(Achievement achievement) =>
+        ProgressOf(achievement) >= Achievements.Goal(achievement);
+
+    public bool IsClaimed(Achievement achievement) => _claimed.Contains(achievement);
+
+    public bool CanClaim(Achievement achievement) =>
+        IsAchieved(achievement) && !IsClaimed(achievement) && CastleLevel >= Achievements.Tier(achievement);
+
+    // How many achievements are waiting to be claimed right now (for the 👑 bubble over the Castle).
+    public int ClaimableCount => Enum.GetValues<Achievement>().Count(CanClaim);
+
+    // Claims an achievement: gives its gold and unlocks its title.
+    public int Claim(Achievement achievement)
+    {
+        if (IsClaimed(achievement))
+        {
+            throw new InvalidOperationException("You already claimed this achievement.");
+        }
+
+        if (!IsAchieved(achievement))
+        {
+            throw new InvalidOperationException("You haven't reached this achievement yet.");
+        }
+
+        int tier = Achievements.Tier(achievement);
+        if (CastleLevel < tier)
+        {
+            throw new InvalidOperationException(CastleLevel == 0
+                ? "Build a Castle first: achievements are claimed there."
+                : $"Claiming this needs a level {tier} Castle.");
+        }
+
+        int reward = Achievements.Reward(achievement);
+        Gold += reward;
+        _claimed.Add(achievement);
+        return reward;
+    }
+
+    // Shows a claimed achievement's title in the banner (null = no title).
+    public void ChooseTitle(Achievement? achievement)
+    {
+        if (achievement is Achievement a && !IsClaimed(a))
+        {
+            throw new InvalidOperationException("Claim this achievement first to use its title.");
+        }
+
+        ChosenTitle = achievement;
+    }
+
     // ---------- The forge (unlocked by the Blacksmith) ----------
 
     // The level of the town's best Blacksmith (0 without one). It decides which perks can be forged.
@@ -337,6 +426,7 @@ public class Town
         int gold = HarvestAmountOf(building);
         Gold += gold;
         building.MarkHarvested(Today);
+        HarvestsCollected++;
         return gold;
     }
 
@@ -378,6 +468,7 @@ public class Town
 
         Gold -= cost;
         _obstacles.Remove(obstacle);
+        ObstaclesCleared++;
     }
 
     // Puts the starting trees, bushes and rocks on every tile of the pattern that is still free.
@@ -405,7 +496,12 @@ public class Town
         _buildings.Select(b => b.ToSnapshot()).ToList(),
         _obstacles.Select(o => o.ToSnapshot()).ToList(),
         _habits.Select(h => h.ToSnapshot()).ToList(),
-        _perks.ToList());
+        _perks.ToList(),
+        ObstaclesCleared,
+        HarvestsCollected,
+        BestHabitStreak,
+        _claimed.ToList(),
+        ChosenTitle);
 
     // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
@@ -448,6 +544,26 @@ public class Town
             {
                 town._perks.Add(perk);
             }
+        }
+
+        // Lifetime counts. Older saves start at 0, but the best streak can be read from the habits.
+        town.ObstaclesCleared = Math.Max(0, data.ObstaclesCleared);
+        town.HarvestsCollected = Math.Max(0, data.HarvestsCollected);
+        town.BestHabitStreak = Math.Max(Math.Max(0, data.BestHabitStreak),
+            town._habits.Select(h => h.BestStreak).DefaultIfEmpty(0).Max());
+
+        foreach (var achievement in data.Claimed ?? new List<Achievement>())
+        {
+            if (Enum.IsDefined(achievement))
+            {
+                town._claimed.Add(achievement);
+            }
+        }
+
+        // The chosen title only counts if it was really claimed.
+        if (data.ChosenTitle is Achievement chosen && town._claimed.Contains(chosen))
+        {
+            town.ChosenTitle = chosen;
         }
 
         if (data.Version < 4)

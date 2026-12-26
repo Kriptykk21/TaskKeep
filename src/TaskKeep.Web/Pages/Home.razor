@@ -42,6 +42,7 @@
                    OnSelect="SelectBuilding"
                    OnSelectObstacle="SelectObstacle"
                    OnHarvest="b => Harvest(b.Id)"
+                   OnCastleBubble="OpenChronicle"
                    Placing="IsPlacing"
                    GhostType="GhostTypeFor(town)"
                    GhostLevel="GhostLevelFor(town)"
@@ -69,6 +70,24 @@
                     @if (selected.Type == BuildingType.Blacksmith)
                     {
                         <ForgePanel Town="town" OnBuy="BuyPerk" />
+                    }
+
+                    @if (selected.Type == BuildingType.Castle)
+                    {
+                        <div class="building-job">
+                            <p class="building-job-text">
+                                👑 Claim achievements up to <strong>tier @town.CastleLevel</strong> and choose your title.
+                                @if (!selected.IsMaxLevel)
+                                {
+                                    <span>Next level: tier @(selected.Level + 1).</span>
+                                }
+                            </p>
+                            @if (town.ClaimableCount > 0)
+                            {
+                                <p class="building-job-wait">@town.ClaimableCount waiting to be claimed!</p>
+                            }
+                            <button type="button" class="btn harvest-btn" @onclick="OpenChronicle">📖 Open the Chronicle</button>
+                        </div>
                     }
                 </Job>
             </BuildingSheet>
@@ -135,6 +154,8 @@
                         </div>
                     }
                 </div>
+
+                <button type="button" class="secondary-btn" @onclick="OpenChronicle">📖 Chronicle</button>
 
                 <ArtCredit />
             </div>
@@ -333,6 +354,13 @@
         {
             await Game.SaveAsync();
         }
+    }
+
+    // ---------- The chronicle ----------
+
+    private void OpenChronicle()
+    {
+        Nav.NavigateTo("chronicle");
     }
 
     // ---------- The forge ----------

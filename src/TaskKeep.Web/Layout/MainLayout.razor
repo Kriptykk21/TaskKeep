@@ -23,8 +23,8 @@
 </div>
 
 @code {
-    // True on the full-screen pages: the town (address "") and the quest board ("quests").
-    private bool IsFullScreen => Nav.ToBaseRelativePath(Nav.Uri) is "" or "quests";
+    // True on the full-screen pages: the town (address ""), the quest board and the chronicle.
+    private bool IsFullScreen => Nav.ToBaseRelativePath(Nav.Uri) is "" or "quests" or "chronicle";
 
     // The layout stays on screen while pages change, so it has to listen for navigation
     // to know when to show or hide the back link.

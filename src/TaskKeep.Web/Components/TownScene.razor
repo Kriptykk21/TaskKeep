@@ -109,7 +109,18 @@
                         @onclick="() => OnSelect.InvokeAsync(building)"></button>
             }
 
-            @* 6c. A bubble over every farm with a harvest waiting. Tap it to collect. *@
+            @* 6c. A crown over the Castle when achievements are waiting to be claimed. *@
+            @if (Town.ClaimableCount > 0 &&
+                 Town.Buildings.FirstOrDefault(b => b.Type == BuildingType.Castle) is Building castle)
+            {
+                <button type="button" class="harvest-bubble castle-bubble" style="@iso.BubbleStyle(castle.Position)"
+                        aria-label="@Town.ClaimableCount achievements to claim"
+                        @onclick="() => OnCastleBubble.InvokeAsync()">
+                    👑 @Town.ClaimableCount
+                </button>
+            }
+
+            @* 6d. A bubble over every farm with a harvest waiting. Tap it to collect. *@
             @foreach (var building in Town.ReadyHarvests)
             {
                 <button type="button" class="harvest-bubble" style="@iso.BubbleStyle(building.Position)"
@@ -139,6 +150,9 @@
 
     // Tapping a harvest bubble.
     [Parameter] public EventCallback<Building> OnHarvest { get; set; }
+
+    // Tapping the 👑 over the Castle.
+    [Parameter] public EventCallback OnCastleBubble { get; set; }
 
     // ---------- Placement mode ----------
     [Parameter] public bool Placing { get; set; }
