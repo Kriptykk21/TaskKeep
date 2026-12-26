@@ -17,6 +17,7 @@ public class Town
     private readonly List<Quest> _quests = new();
     private readonly List<Building> _buildings = new();
     private readonly List<Obstacle> _obstacles = new();
+    private readonly List<Habit> _habits = new();
 
     // The clock. Real time in the app, a fake clock in tests.
     private readonly TimeProvider _time;
@@ -32,6 +33,7 @@ public class Town
     public IReadOnlyList<Quest> Quests => _quests;
     public IReadOnlyList<Building> Buildings => _buildings;
     public IReadOnlyList<Obstacle> Obstacles => _obstacles;
+    public IReadOnlyList<Habit> Habits => _habits;
 
     public IEnumerable<Quest> ActiveQuests => _quests.Where(q => !q.IsCompleted);
     public IEnumerable<Quest> CompletedQuests => _quests.Where(q => q.IsCompleted);
@@ -77,9 +79,10 @@ public class Town
         return quest;
     }
 
-    // How many quests of this size have given gold today.
+    // How many quests and habits of this size have given gold today. Both share the daily limits.
     public int RewardedToday(QuestSize size) =>
-        _quests.Count(q => q.Size == size && q.GoldEarned > 0 && q.CompletedAt?.Date == Today);
+        _quests.Count(q => q.Size == size && q.GoldEarned > 0 && q.CompletedAt?.Date == Today) +
+        _habits.Count(h => h.Size == size && h.LastGold > 0 && h.IsDoneOn(Today));
 
     // How many more quests of this size can still give gold today.
     public int RemainingRewardsToday(QuestSize size) =>
@@ -96,6 +99,61 @@ public class Town
         int reward = quest.Complete(_time.GetLocalNow().DateTime, rewardAllowed, proofPhoto);
         Gold += reward;
         return reward;
+    }
+
+    // ---------- Daily habits (unlocked by the Tavern) ----------
+
+    // How many habits the town can keep: the level of its best Tavern (0 without a Tavern).
+    public int HabitSlots =>
+        _buildings.Where(b => b.Type == BuildingType.Tavern).Select(b => b.Level).DefaultIfEmpty(0).Max();
+
+    public bool CanAddHabit => _habits.Count < HabitSlots;
+
+    public Habit GetHabit(Guid habitId) =>
+        _habits.FirstOrDefault(h => h.Id == habitId)
+        ?? throw new ArgumentException("No habit with this ID exists in this town.", nameof(habitId));
+
+    public Habit AddHabit(string title, QuestSize size)
+    {
+        if (HabitSlots == 0)
+        {
+            throw new InvalidOperationException("Build a Tavern first: it unlocks daily habits.");
+        }
+
+        if (!CanAddHabit)
+        {
+            throw new InvalidOperationException(
+                $"Your Tavern has room for {HabitSlots} habit{(HabitSlots == 1 ? "" : "s")}. Upgrade it to keep more.");
+        }
+
+        var habit = new Habit(title, size);
+        _habits.Add(habit);
+        return habit;
+    }
+
+    public void RemoveHabit(Guid habitId)
+    {
+        _habits.Remove(GetHabit(habitId));
+    }
+
+    public bool IsHabitDoneToday(Guid habitId) => GetHabit(habitId).IsDoneOn(Today);
+
+    public int HabitStreak(Guid habitId) => GetHabit(habitId).CurrentStreak(Today);
+
+    // Does today's habit: gives gold if today's limit for its size isn't reached yet, and grows the streak.
+    public int CompleteHabit(Guid habitId)
+    {
+        var habit = GetHabit(habitId);
+
+        if (habit.IsDoneOn(Today))
+        {
+            throw new InvalidOperationException("You already did this habit today. Come back tomorrow!");
+        }
+
+        int gold = RemainingRewardsToday(habit.Size) > 0 ? habit.GoldReward : 0;
+        habit.MarkDone(Today, gold);
+        Gold += gold;
+        return gold;
     }
 
     // ---------- Buildings: finding them ----------
@@ -285,7 +343,8 @@ public class Town
         Gold,
         _quests.Select(q => q.ToSnapshot()).ToList(),
         _buildings.Select(b => b.ToSnapshot()).ToList(),
-        _obstacles.Select(o => o.ToSnapshot()).ToList());
+        _obstacles.Select(o => o.ToSnapshot()).ToList(),
+        _habits.Select(h => h.ToSnapshot()).ToList());
 
     // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
@@ -318,6 +377,8 @@ public class Town
 
             town._buildings.Add(building);
         }
+
+        town._habits.AddRange((data.Habits ?? new List<HabitSnapshot>()).Select(Habit.FromSnapshot));
 
         if (data.Version < 4)
         {

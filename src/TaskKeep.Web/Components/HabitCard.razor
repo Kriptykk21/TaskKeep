@@ -1,0 +1,61 @@
+﻿@using System.Globalization
+@* One daily habit as a notice on the quest board: it comes back every day and keeps a streak. *@
+
+<article class="notice habit @(DoneToday ? "done-today" : "")" style="@TiltStyle">
+    <span class="nail" aria-hidden="true"></span>
+
+    <p class="notice-daily">🔁 Every day</p>
+    <h3 class="notice-title">@Habit.Title</h3>
+    <p class="notice-reward">Reward: @Habit.GoldReward gold</p>
+
+    @if (Streak > 0)
+    {
+        <p class="habit-streak">🔥 @Streak day@(Streak == 1 ? "" : "s") in a row</p>
+    }
+
+    <span class="seal seal-@Habit.Size.ToString().ToLowerInvariant()" title="@Habit.Size habit">
+        @(Habit.Size.ToString()[0])
+    </span>
+
+    @if (DoneToday)
+    {
+        <span class="stamp stamp-today">Done today</span>
+    }
+    else
+    {
+        <button type="button" class="complete" @onclick="() => OnComplete.InvokeAsync(Habit)">Done</button>
+    }
+
+    @if (!confirmRemove)
+    {
+        <button type="button" class="link-button habit-remove" @onclick="() => confirmRemove = true">Remove</button>
+    }
+    else
+    {
+        <div class="habit-remove-confirm">
+            <span>Remove this habit?</span>
+            <button type="button" class="link-button" @onclick="() => OnRemove.InvokeAsync(Habit)">Yes</button>
+            <button type="button" class="link-button" @onclick="() => confirmRemove = false">No</button>
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public Habit Habit { get; set; } = default!;
+    [Parameter] public bool DoneToday { get; set; }
+    [Parameter] public int Streak { get; set; }
+    [Parameter] public EventCallback<Habit> OnComplete { get; set; }
+    [Parameter] public EventCallback<Habit> OnRemove { get; set; }
+
+    private bool confirmRemove;
+
+    // Hangs a little crooked, like the quest posters (always the same angle for the same habit).
+    private string TiltStyle
+    {
+        get
+        {
+            int step = Math.Abs(Habit.Id.GetHashCode() % 5) - 2;
+            return "--tilt: " + (step * 0.9).ToString("0.0", CultureInfo.InvariantCulture) + "deg;";
+        }
+    }
+}

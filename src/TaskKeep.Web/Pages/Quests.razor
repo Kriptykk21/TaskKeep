@@ -32,6 +32,33 @@
             <p class="board-toast error-toast">@saveError</p>
         }
 
+        @* Daily habits from the Tavern *@
+        @if (town.HabitSlots > 0 || town.Habits.Any())
+        {
+            <h2 class="board-heading">
+                Daily habits
+                <span class="board-heading-sub">@town.Habits.Count of @town.HabitSlots (from your Tavern)</span>
+            </h2>
+            <div class="board-grid">
+                @foreach (var habit in town.Habits)
+                {
+                    <HabitCard @key="habit.Id"
+                               Habit="habit"
+                               DoneToday="town.IsHabitDoneToday(habit.Id)"
+                               Streak="town.HabitStreak(habit.Id)"
+                               OnComplete="h => CompleteHabit(h.Id)"
+                               OnRemove="h => RemoveHabit(h.Id)" />
+                }
+
+                @if (!town.Habits.Any())
+                {
+                    <p class="board-hint">Post a quest and choose "Every day" to make it a habit.</p>
+                }
+            </div>
+
+            <h2 class="board-heading">Quests</h2>
+        }
+
         @* The posters: active quests, then the empty spot to post a new one *@
         <div class="board-grid">
             @foreach (var quest in town.ActiveQuests)
@@ -69,6 +96,20 @@
             <input id="quest-title" @bind="newTitle" @bind:event="oninput"
                    placeholder="e.g. Learn C# for 1 hour" maxlength="60" />
 
+            @* Once (a normal quest) or every day (a habit, needs a Tavern) *@
+            <span class="label">How often?</span>
+            <div class="choices">
+                <button type="button" class="choice @(!repeatDaily ? "selected" : "")" @onclick="() => repeatDaily = false">
+                    <span>Once</span>
+                    <span class="choice-sub">a normal quest</span>
+                </button>
+                <button type="button" class="choice @(repeatDaily ? "selected" : "")"
+                        disabled="@(!town.CanAddHabit)" @onclick="() => repeatDaily = true">
+                    <span>🔁 Every day</span>
+                    <span class="choice-sub">@HabitHint(town)</span>
+                </button>
+            </div>
+
             <span class="label">Size</span>
             <div class="choices">
                 @foreach (var size in Enum.GetValues<QuestSize>())
@@ -82,22 +123,25 @@
                 }
             </div>
 
-            @* Optional picture for the poster *@
-            <span class="label">Picture (optional)</span>
-            <div class="picture-pick">
-                @if (newPicture is not null)
-                {
-                    <img class="picture-preview" src="@newPicture" alt="Picture for the new quest" />
-                    <button type="button" class="link-button" @onclick="() => newPicture = null">Remove</button>
-                }
-                else
-                {
-                    <label class="photo-btn @(loadingPicture ? "busy" : "")" for="quest-picture">
-                        @(loadingPicture ? "…" : "🖼️ Add a picture")
-                    </label>
-                    <InputFile id="quest-picture" class="hidden-input" accept="image/*" OnChange="PickPicture" />
-                }
-            </div>
+            @* Optional picture for the poster (habits don't have one) *@
+            @if (!repeatDaily)
+            {
+                <span class="label">Picture (optional)</span>
+                <div class="picture-pick">
+                    @if (newPicture is not null)
+                    {
+                        <img class="picture-preview" src="@newPicture" alt="Picture for the new quest" />
+                        <button type="button" class="link-button" @onclick="() => newPicture = null">Remove</button>
+                    }
+                    else
+                    {
+                        <label class="photo-btn @(loadingPicture ? "busy" : "")" for="quest-picture">
+                            @(loadingPicture ? "…" : "🖼️ Add a picture")
+                        </label>
+                        <InputFile id="quest-picture" class="hidden-input" accept="image/*" OnChange="PickPicture" />
+                    }
+                </div>
+            }
 
             @if (errorMessage is not null)
             {
@@ -117,6 +161,9 @@
     private bool rewardWasGold;
     private string? saveError;
     private bool formOpen;
+
+    // true = post it as a daily habit instead of a one-time quest.
+    private bool repeatDaily;
 
     // The picture chosen for the new quest (as text), or null.
     private string? newPicture;
@@ -142,6 +189,7 @@
         formOpen = false;
         errorMessage = null;
         newPicture = null;
+        repeatDaily = false;
     }
 
     // Runs when a picture is picked: shrink it to a small JPEG and keep it until the quest is posted.
@@ -172,9 +220,28 @@
             return;
         }
 
-        Game.Town!.AddQuest(newTitle, newSize, newPicture);
+        var town = Game.Town!;
+
+        if (repeatDaily)
+        {
+            try
+            {
+                town.AddHabit(newTitle, newSize);
+            }
+            catch (InvalidOperationException ex)
+            {
+                errorMessage = ex.Message;
+                return;
+            }
+        }
+        else
+        {
+            town.AddQuest(newTitle, newSize, newPicture);
+        }
+
         newTitle = "";
         newPicture = null;
+        repeatDaily = false;
         errorMessage = null;
         formOpen = false;
 
@@ -201,6 +268,35 @@
             rewardMessage = $"Quest complete: +{gold} gold!";
         }
 
+        await Save();
+    }
+
+    // The small line under "Every day": why it can or can't be chosen.
+    private static string HabitHint(Town town) =>
+        town.HabitSlots == 0 ? "needs a Tavern"
+        : town.CanAddHabit ? $"{town.HabitSlots - town.Habits.Count} free"
+        : "Tavern is full";
+
+    // Called by a HabitCard's Done button.
+    private async Task CompleteHabit(Guid habitId)
+    {
+        var town = Game.Town!;
+        var habit = town.GetHabit(habitId);
+        int gold = town.CompleteHabit(habitId);
+        int streak = town.HabitStreak(habitId);
+        rewardWasGold = gold > 0;
+
+        string streakText = streak > 1 ? $" 🔥 {streak} days in a row!" : "";
+        rewardMessage = gold > 0
+            ? $"Habit done: +{gold} gold!{streakText}"
+            : $"Habit done! Today's limit for {habit.Size} is reached, so no gold this time.{streakText}";
+
+        await Save();
+    }
+
+    private async Task RemoveHabit(Guid habitId)
+    {
+        Game.Town!.RemoveHabit(habitId);
         await Save();
     }
 

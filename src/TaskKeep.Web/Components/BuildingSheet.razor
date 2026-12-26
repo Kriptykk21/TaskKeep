@@ -18,6 +18,23 @@
                   CanUpgrade="CanUpgrade"
                   OnUpgrade="OnUpgrade" />
 
+    @* Buildings with a job: the Tavern unlocks daily habits *@
+    @if (Building.Type == BuildingType.Tavern)
+    {
+        <div class="building-job">
+            <p class="building-job-text">
+                🍺 Lets you keep <strong>@Building.Level daily habit@(Building.Level == 1 ? "" : "s")</strong>.
+                @if (!Building.IsMaxLevel)
+                {
+                    <span>Next level: @(Building.Level + 1).</span>
+                }
+            </p>
+            <p class="building-job-wait">
+                In use: @HabitsUsed of @HabitSlots. Post them on the Quest Board with "Every day".
+            </p>
+        </div>
+    }
+
     @* Buildings with a job: the Farm gives a daily harvest *@
     @if (Building.Produces)
     {
@@ -58,6 +75,10 @@
 
     [Parameter] public EventCallback<Building> OnUpgrade { get; set; }
     [Parameter] public EventCallback<Building> OnMove { get; set; }
+
+    // Daily habits (only shown for the Tavern). Slots come from the town's best Tavern.
+    [Parameter] public int HabitsUsed { get; set; }
+    [Parameter] public int HabitSlots { get; set; }
 
     // Daily harvest (only used for buildings that produce).
     [Parameter] public bool HarvestReady { get; set; }

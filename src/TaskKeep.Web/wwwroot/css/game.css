@@ -1387,3 +1387,83 @@ input {
     border-radius: 8px;
     cursor: pointer;
 }
+
+/* ---------- Daily habits on the quest board ---------- */
+
+.board-heading-sub {
+    display: block;
+    margin-top: 2px;
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--parchment-dark);
+}
+
+.board-hint {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 14px;
+    color: var(--parchment-dark);
+}
+
+/* A habit notice: a greener edge, so it stands out from one-time quests */
+.notice.habit {
+    border-top: 6px solid #6b8f3a;
+}
+
+.notice-daily {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #4f6b28;
+}
+
+.habit-streak {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--red);
+}
+
+.notice.habit .complete {
+    min-height: 38px;
+    padding: 0 16px;
+    font-size: 14px;
+}
+
+.stamp-today {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #4f6b28;
+    border-color: #4f6b28;
+}
+
+.notice.habit.done-today {
+    opacity: 0.85;
+}
+
+.habit-remove {
+    min-height: 32px;
+    font-size: 12px;
+}
+
+.habit-remove-confirm {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+}
+
+    .habit-remove-confirm .link-button {
+        min-height: 32px;
+        padding: 0 6px;
+        font-size: 12px;
+    }
+
+/* "Every day" choice when there's no Tavern or it's full */
+.choice:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

@@ -26,6 +26,16 @@ public record BuildingSnapshot(
     int Y = -1,                   //            the town finds a free tile when loading.
     DateTime? LastHarvest = null);// Version 6. Old saves don't have it → the harvest is ready right away.
 
+public record HabitSnapshot(          // Version 7.
+    Guid Id,
+    string Title,
+    QuestSize Size,
+    DateTime CreatedAt,
+    DateTime? LastDone,
+    int LastGold,
+    int Streak,
+    int BestStreak);
+
 public record ObstacleSnapshot(       // Version 4.
     Guid Id,
     ObstacleKind Kind,
@@ -41,7 +51,8 @@ public record TownSnapshot(
     int Gold,
     List<QuestSnapshot> Quests,
     List<BuildingSnapshot> Buildings,
-    List<ObstacleSnapshot>? Obstacles = null)  // Version 4. Old saves don't have it → null.
+    List<ObstacleSnapshot>? Obstacles = null,  // Version 4. Old saves don't have it → null.
+    List<HabitSnapshot>? Habits = null)        // Version 7. Old saves don't have it → no habits.
 {
     // Version 1: first release.
     // Version 2: added photo proof on quests.
@@ -49,5 +60,6 @@ public record TownSnapshot(
     // Version 4: trees, bushes and rocks on the land that can be cleared.
     // Version 5: quests can have a picture.
     // Version 6: farms give a daily harvest; buildings remember their last harvest day.
-    public const int CurrentVersion = 6;
+    // Version 7: daily habits (repeating quests), unlocked by the Tavern.
+    public const int CurrentVersion = 7;
 }

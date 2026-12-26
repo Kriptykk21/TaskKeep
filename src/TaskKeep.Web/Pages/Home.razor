@@ -59,6 +59,8 @@
                            OnUpgrade="b => Upgrade(b.Id)"
                            OnMove="StartMove"
                            HarvestReady="town.IsHarvestReady(selected.Id)"
+                           HabitsUsed="town.Habits.Count"
+                           HabitSlots="town.HabitSlots"
                            OnHarvest="b => Harvest(b.Id)"
                            OnClose="CloseSheet" />
         }
