@@ -61,14 +61,24 @@
                            HarvestReady="town.IsHarvestReady(selected.Id)"
                            HabitsUsed="town.Habits.Count"
                            HabitSlots="town.HabitSlots"
+                           HarvestAmount="town.HarvestAmountOf(selected)"
+                           NextHarvestAmount="town.WithHarvestBonus(selected.NextHarvestAmount)"
                            OnHarvest="b => Harvest(b.Id)"
-                           OnClose="CloseSheet" />
+                           OnClose="CloseSheet">
+                <Job>
+                    @if (selected.Type == BuildingType.Blacksmith)
+                    {
+                        <ForgePanel Town="town" OnBuy="BuyPerk" />
+                    }
+                </Job>
+            </BuildingSheet>
         }
 
         @if (selectedObstacle is not null)
         {
             <ObstacleSheet Obstacle="selectedObstacle"
                            CanClear="town.CanClear(selectedObstacle.Id)"
+                           ClearCost="town.ClearCostOf(selectedObstacle)"
                            Message="message"
                            OnClear="o => ClearObstacle(o.Id)"
                            OnClose="CloseSheet" />
@@ -212,7 +222,7 @@
 
         // The obstacle is gone, so close its panel and show the message over the town.
         selectedObstacle = null;
-        message = $"You cleared a {obstacle.Kind.ToString().ToLowerInvariant()} for {obstacle.ClearCost} gold.";
+        message = $"You cleared a {obstacle.Kind.ToString().ToLowerInvariant()}.";
 
         await Game.SaveAsync();
     }
@@ -323,6 +333,25 @@
         {
             await Game.SaveAsync();
         }
+    }
+
+    // ---------- The forge ----------
+
+    // Called by the ForgePanel inside the Blacksmith's panel.
+    private async Task BuyPerk(Perk perk)
+    {
+        try
+        {
+            Game.Town!.BuyPerk(perk);
+            message = "The blacksmith forged your upgrade!";
+        }
+        catch (InvalidOperationException ex)
+        {
+            message = ex.Message;
+            return;
+        }
+
+        await Game.SaveAsync();
     }
 
     // ---------- Daily harvest ----------

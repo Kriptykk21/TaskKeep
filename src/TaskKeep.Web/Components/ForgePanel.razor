@@ -1,0 +1,61 @@
+﻿@* The Blacksmith's forge: permanent upgrades you can buy once. Shown inside the Blacksmith's panel. *@
+
+<div class="building-job forge">
+    <p class="building-job-text">⚒️ <strong>The forge</strong> — upgrades that last forever.</p>
+
+    <ul class="forge-list">
+        @foreach (var perk in Enum.GetValues<Perk>())
+        {
+            var owned = Town.HasPerk(perk);
+            var levelOk = Town.ForgeLevel >= Forge.RequiredLevel(perk);
+
+            <li class="forge-item @(owned ? "owned" : "") @(levelOk ? "" : "locked")">
+                <div class="forge-info">
+                    <span class="forge-name">@Name(perk)</span>
+                    <span class="forge-desc">@Description(perk)</span>
+                </div>
+
+                @if (owned)
+                {
+                    <span class="forge-owned">Owned ✓</span>
+                }
+                else if (!levelOk)
+                {
+                    <span class="forge-lock">Needs level @Forge.RequiredLevel(perk)</span>
+                }
+                else
+                {
+                    <button type="button" class="forge-buy" disabled="@(!Town.CanBuyPerk(perk))"
+                            @onclick="() => OnBuy.InvokeAsync(perk)">
+                        🪙 @Forge.Cost(perk)
+                    </button>
+                }
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Town Town { get; set; } = default!;
+    [Parameter] public EventCallback<Perk> OnBuy { get; set; }
+
+    private static string Name(Perk perk) => perk switch
+    {
+        Perk.SharperAxes => "Sharper axes",
+        Perk.ExtraHands => "Extra hands",
+        Perk.BetterPlows => "Better plows",
+        Perk.StrongerCarts => "Stronger carts",
+        Perk.RoyalSeal => "Royal seal",
+        _ => perk.ToString()
+    };
+
+    private static string Description(Perk perk) => perk switch
+    {
+        Perk.SharperAxes => "Clearing trees, bushes and rocks costs half.",
+        Perk.ExtraHands => "+1 Small quest reward per day.",
+        Perk.BetterPlows => "Farm harvests give 25% more gold.",
+        Perk.StrongerCarts => "+1 Medium quest reward per day.",
+        Perk.RoyalSeal => "+1 Big quest reward per day.",
+        _ => ""
+    };
+}

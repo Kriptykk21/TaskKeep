@@ -18,7 +18,7 @@
         <div class="board-limits">
             @foreach (var size in Enum.GetValues<QuestSize>())
             {
-                <span class="limit-tag">@size: @town.RemainingRewardsToday(size)/@DailyLimits.For(size) left</span>
+                <span class="limit-tag">@size: @town.RemainingRewardsToday(size)/@town.DailyLimitFor(size) left</span>
             }
         </div>
 

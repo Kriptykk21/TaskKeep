@@ -18,6 +18,7 @@ public class Town
     private readonly List<Building> _buildings = new();
     private readonly List<Obstacle> _obstacles = new();
     private readonly List<Habit> _habits = new();
+    private readonly HashSet<Perk> _perks = new();
 
     // The clock. Real time in the app, a fake clock in tests.
     private readonly TimeProvider _time;
@@ -34,6 +35,7 @@ public class Town
     public IReadOnlyList<Building> Buildings => _buildings;
     public IReadOnlyList<Obstacle> Obstacles => _obstacles;
     public IReadOnlyList<Habit> Habits => _habits;
+    public IReadOnlyCollection<Perk> Perks => _perks;
 
     public IEnumerable<Quest> ActiveQuests => _quests.Where(q => !q.IsCompleted);
     public IEnumerable<Quest> CompletedQuests => _quests.Where(q => q.IsCompleted);
@@ -84,9 +86,18 @@ public class Town
         _quests.Count(q => q.Size == size && q.GoldEarned > 0 && q.CompletedAt?.Date == Today) +
         _habits.Count(h => h.Size == size && h.LastGold > 0 && h.IsDoneOn(Today));
 
+    // How many quests of this size may give gold per day: the normal limit plus forge upgrades.
+    public int DailyLimitFor(QuestSize size) => DailyLimits.For(size) + size switch
+    {
+        QuestSize.Small when HasPerk(Perk.ExtraHands) => 1,
+        QuestSize.Medium when HasPerk(Perk.StrongerCarts) => 1,
+        QuestSize.Big when HasPerk(Perk.RoyalSeal) => 1,
+        _ => 0
+    };
+
     // How many more quests of this size can still give gold today.
     public int RemainingRewardsToday(QuestSize size) =>
-        Math.Max(0, DailyLimits.For(size) - RewardedToday(size));
+        Math.Max(0, DailyLimitFor(size) - RewardedToday(size));
 
     // Completes a quest. Gives gold only if today's limit for its size isn't reached.
     // An optional photo as proof adds 20% bonus gold.
@@ -262,6 +273,42 @@ public class Town
         building.Upgrade();
     }
 
+    // ---------- The forge (unlocked by the Blacksmith) ----------
+
+    // The level of the town's best Blacksmith (0 without one). It decides which perks can be forged.
+    public int ForgeLevel =>
+        _buildings.Where(b => b.Type == BuildingType.Blacksmith).Select(b => b.Level).DefaultIfEmpty(0).Max();
+
+    public bool HasPerk(Perk perk) => _perks.Contains(perk);
+
+    public bool CanBuyPerk(Perk perk) =>
+        !HasPerk(perk) && ForgeLevel >= Forge.RequiredLevel(perk) && Gold >= Forge.Cost(perk);
+
+    // Pays the gold and adds the perk for good.
+    public void BuyPerk(Perk perk)
+    {
+        if (HasPerk(perk))
+        {
+            throw new InvalidOperationException("You already have this upgrade.");
+        }
+
+        if (ForgeLevel < Forge.RequiredLevel(perk))
+        {
+            throw new InvalidOperationException(ForgeLevel == 0
+                ? "Build a Blacksmith first: it unlocks the forge."
+                : $"This upgrade needs a level {Forge.RequiredLevel(perk)} Blacksmith.");
+        }
+
+        int cost = Forge.Cost(perk);
+        if (Gold < cost)
+        {
+            throw new InvalidOperationException($"Not enough gold: this upgrade costs {cost}, you have {Gold}.");
+        }
+
+        Gold -= cost;
+        _perks.Add(perk);
+    }
+
     // ---------- Daily harvest ----------
 
     // True when this building produces and hasn't been harvested today.
@@ -287,11 +334,18 @@ public class Town
                 : $"A {building.Type} doesn't give a harvest.");
         }
 
-        int gold = building.HarvestAmount;
+        int gold = HarvestAmountOf(building);
         Gold += gold;
         building.MarkHarvested(Today);
         return gold;
     }
+
+    // What a building's harvest is worth for this town, with Better Plows if it has them.
+    public int HarvestAmountOf(Building building) => WithHarvestBonus(building.HarvestAmount);
+
+    public int WithHarvestBonus(int amount) => HasPerk(Perk.BetterPlows)
+        ? (int)Math.Round(amount * (1 + Forge.HarvestBonus), MidpointRounding.AwayFromZero)
+        : amount;
 
     // ---------- Obstacles: trees, bushes and rocks ----------
 
@@ -303,20 +357,26 @@ public class Town
     public Obstacle? ObstacleAt(GridPosition position) =>
         _obstacles.FirstOrDefault(o => o.Position == position);
 
-    public bool CanClear(Guid obstacleId) => Gold >= GetObstacle(obstacleId).ClearCost;
+    // What clearing costs for this town: half with Sharper Axes.
+    public int ClearCostOf(Obstacle obstacle) => HasPerk(Perk.SharperAxes)
+        ? (int)Math.Round(obstacle.ClearCost * Forge.ClearingDiscount, MidpointRounding.AwayFromZero)
+        : obstacle.ClearCost;
+
+    public bool CanClear(Guid obstacleId) => Gold >= ClearCostOf(GetObstacle(obstacleId));
 
     // Pays the gold and removes the obstacle, so the tile can be built on.
     public void ClearObstacle(Guid obstacleId)
     {
         var obstacle = GetObstacle(obstacleId);
+        int cost = ClearCostOf(obstacle);
 
-        if (Gold < obstacle.ClearCost)
+        if (Gold < cost)
         {
             throw new InvalidOperationException(
-                $"Not enough gold: clearing this {obstacle.Kind} costs {obstacle.ClearCost}, you have {Gold}.");
+                $"Not enough gold: clearing this {obstacle.Kind} costs {cost}, you have {Gold}.");
         }
 
-        Gold -= obstacle.ClearCost;
+        Gold -= cost;
         _obstacles.Remove(obstacle);
     }
 
@@ -344,7 +404,8 @@ public class Town
         _quests.Select(q => q.ToSnapshot()).ToList(),
         _buildings.Select(b => b.ToSnapshot()).ToList(),
         _obstacles.Select(o => o.ToSnapshot()).ToList(),
-        _habits.Select(h => h.ToSnapshot()).ToList());
+        _habits.Select(h => h.ToSnapshot()).ToList(),
+        _perks.ToList());
 
     // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
@@ -379,6 +440,15 @@ public class Town
         }
 
         town._habits.AddRange((data.Habits ?? new List<HabitSnapshot>()).Select(Habit.FromSnapshot));
+
+        // Only perks that really exist (a broken save could hold any number).
+        foreach (var perk in data.Perks ?? new List<Perk>())
+        {
+            if (Enum.IsDefined(perk))
+            {
+                town._perks.Add(perk);
+            }
+        }
 
         if (data.Version < 4)
         {

@@ -52,7 +52,8 @@ public record TownSnapshot(
     List<QuestSnapshot> Quests,
     List<BuildingSnapshot> Buildings,
     List<ObstacleSnapshot>? Obstacles = null,  // Version 4. Old saves don't have it → null.
-    List<HabitSnapshot>? Habits = null)        // Version 7. Old saves don't have it → no habits.
+    List<HabitSnapshot>? Habits = null,        // Version 7. Old saves don't have it → no habits.
+    List<Perk>? Perks = null)                  // Version 8. The forge upgrades bought so far.
 {
     // Version 1: first release.
     // Version 2: added photo proof on quests.
@@ -61,5 +62,6 @@ public record TownSnapshot(
     // Version 5: quests can have a picture.
     // Version 6: farms give a daily harvest; buildings remember their last harvest day.
     // Version 7: daily habits (repeating quests), unlocked by the Tavern.
-    public const int CurrentVersion = 7;
+    // Version 8: forge upgrades (perks) from the Blacksmith.
+    public const int CurrentVersion = 8;
 }

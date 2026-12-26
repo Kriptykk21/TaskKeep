@@ -113,9 +113,9 @@
             @foreach (var building in Town.ReadyHarvests)
             {
                 <button type="button" class="harvest-bubble" style="@iso.BubbleStyle(building.Position)"
-                        aria-label="Harvest @building.HarvestAmount gold from your @building.Type"
+                        aria-label="Harvest @Town.HarvestAmountOf(building) gold from your @building.Type"
                         @onclick="() => OnHarvest.InvokeAsync(building)">
-                    🌾 +@building.HarvestAmount
+                    🌾 +@Town.HarvestAmountOf(building)
                 </button>
             }
         }

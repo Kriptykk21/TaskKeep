@@ -32,7 +32,7 @@
             <p class="building-desc">@Description</p>
 
             <button class="btn" disabled="@(!CanClear)" @onclick="() => OnClear.InvokeAsync(Obstacle)">
-                Clear for @Obstacle.ClearCost gold
+                Clear for @ClearCost gold
             </button>
         </div>
     </div>
@@ -41,6 +41,9 @@
 @code {
     [Parameter, EditorRequired] public Obstacle Obstacle { get; set; } = default!;
     [Parameter] public bool CanClear { get; set; }
+
+    // What clearing costs for this town (half with the Sharper Axes upgrade).
+    [Parameter] public int ClearCost { get; set; }
     [Parameter] public string? Message { get; set; }
     [Parameter] public EventCallback<Obstacle> OnClear { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
