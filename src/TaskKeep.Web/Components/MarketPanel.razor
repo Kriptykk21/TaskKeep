@@ -1,0 +1,52 @@
+﻿@* The Market's stall: today's deals, and the boosts you bought that are still waiting. *@
+
+<div class="building-job market">
+    <p class="building-job-text">🛒 <strong>Today's deals</strong> — new ones every day.</p>
+
+    <ul class="forge-list">
+        @for (int i = 0; i < Town.TodaysDeals.Count; i++)
+        {
+            int index = i;   // a copy for the button below (the loop variable keeps changing)
+            var deal = Town.TodaysDeals[index];
+            bool bought = Town.IsDealBought(index);
+
+            <li class="forge-item @(bought ? "owned" : "")">
+                <div class="forge-info">
+                    <span class="forge-name">@DealText.Name(deal)</span>
+                    <span class="forge-desc">@DealText.Description(deal)</span>
+                </div>
+
+                @if (bought)
+                {
+                    <span class="forge-owned">Bought ✓</span>
+                }
+                else
+                {
+                    <button type="button" class="forge-buy" disabled="@(!Town.CanBuyDeal(index))"
+                            @onclick="() => OnBuy.InvokeAsync(index)">
+                        🪙 @deal.Price
+                    </button>
+                }
+            </li>
+        }
+    </ul>
+
+    @if (Town.Market.HasBoosts)
+    {
+        <p class="building-job-text market-boosts">
+            <strong>Waiting to be used:</strong> @DealText.Boosts(Town.Market)
+        </p>
+    }
+
+    @if (Town.MarketLevel < 3)
+    {
+        <p class="building-job-wait">A level 3 Market has a third deal every day. Every level makes deals cheaper.</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Town Town { get; set; } = default!;
+
+    // Called with the deal's place on the stall (0, 1 or 2).
+    [Parameter] public EventCallback<int> OnBuy { get; set; }
+}

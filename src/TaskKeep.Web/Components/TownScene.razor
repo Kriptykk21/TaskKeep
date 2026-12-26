@@ -120,7 +120,19 @@
                 </button>
             }
 
-            @* 6d. A bubble over every farm with a harvest waiting. Tap it to collect. *@
+            @* 6d. A cart over the Market when none of today's deals are bought yet. *@
+            @if (Town.TodaysDeals.Count > 0 &&
+                 !Enumerable.Range(0, Town.TodaysDeals.Count).Any(Town.IsDealBought) &&
+                 Town.Buildings.FirstOrDefault(b => b.Type == BuildingType.Market) is Building market)
+            {
+                <button type="button" class="harvest-bubble market-bubble" style="@iso.BubbleStyle(market.Position)"
+                        aria-label="New deals at the Market"
+                        @onclick="() => OnSelect.InvokeAsync(market)">
+                    🛒 New deals
+                </button>
+            }
+
+            @* 6e. A bubble over every farm with a harvest waiting. Tap it to collect. *@
             @foreach (var building in Town.ReadyHarvests)
             {
                 <button type="button" class="harvest-bubble" style="@iso.BubbleStyle(building.Position)"

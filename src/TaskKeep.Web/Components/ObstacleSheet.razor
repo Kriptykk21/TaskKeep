@@ -32,7 +32,7 @@
             <p class="building-desc">@Description</p>
 
             <button class="btn" disabled="@(!CanClear)" @onclick="() => OnClear.InvokeAsync(Obstacle)">
-                Clear for @ClearCost gold
+                @(ClearCost == 0 ? "Clear for free" : $"Clear for {ClearCost} gold")
             </button>
         </div>
     </div>

@@ -72,6 +72,11 @@
                         <ForgePanel Town="town" OnBuy="BuyPerk" />
                     }
 
+                    @if (selected.Type == BuildingType.Market)
+                    {
+                        <MarketPanel Town="town" OnBuy="BuyDeal" />
+                    }
+
                     @if (selected.Type == BuildingType.Castle)
                     {
                         <div class="building-job">
@@ -354,6 +359,28 @@
         {
             await Game.SaveAsync();
         }
+    }
+
+    // ---------- The Market ----------
+
+    // Called by the MarketPanel inside the Market's panel.
+    private async Task BuyDeal(int index)
+    {
+        var town = Game.Town!;
+
+        try
+        {
+            var deal = town.TodaysDeals[index];
+            town.BuyDeal(index);
+            message = $"Deal bought: {DealText.Description(deal)}";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException)
+        {
+            message = ex.Message;
+            return;
+        }
+
+        await Game.SaveAsync();
     }
 
     // ---------- The chronicle ----------

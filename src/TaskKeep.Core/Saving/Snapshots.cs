@@ -43,6 +43,16 @@ public record ObstacleSnapshot(       // Version 4.
     int Y,
     int Variant);
 
+public record MarketSnapshot(          // Version 10.
+    DateTime? BoughtDay,
+    List<int>? Bought,
+    List<QuestSize>? DoubleQuests,
+    int FreeClearings,
+    int HarvestBoosts,
+    int BuildDiscounts,
+    DateTime? ExtraDay,
+    List<QuestSize>? ExtraRewards);
+
 public record TownSnapshot(
     int Version,
     string Name,
@@ -58,7 +68,8 @@ public record TownSnapshot(
     int HarvestsCollected = 0,
     int BestHabitStreak = 0,
     List<Achievement>? Claimed = null,         // …the achievements claimed at the Castle…
-    Achievement? ChosenTitle = null)           // …and the title shown in the banner.
+    Achievement? ChosenTitle = null,           // …and the title shown in the banner.
+    MarketSnapshot? Market = null)             // Version 10. Market deals bought and boosts waiting.
 {
     // Version 1: first release.
     // Version 2: added photo proof on quests.
@@ -69,5 +80,6 @@ public record TownSnapshot(
     // Version 7: daily habits (repeating quests), unlocked by the Tavern.
     // Version 8: forge upgrades (perks) from the Blacksmith.
     // Version 9: achievements and titles from the Castle.
-    public const int CurrentVersion = 9;
+    // Version 10: daily deals and boosts from the Market.
+    public const int CurrentVersion = 10;
 }

@@ -20,6 +20,7 @@ public class Town
     private readonly List<Habit> _habits = new();
     private readonly HashSet<Perk> _perks = new();
     private readonly HashSet<Achievement> _claimed = new();
+    private MarketState _market = new();
 
     // The clock. Real time in the app, a fake clock in tests.
     private readonly TimeProvider _time;
@@ -38,6 +39,9 @@ public class Town
     public IReadOnlyList<Habit> Habits => _habits;
     public IReadOnlyCollection<Perk> Perks => _perks;
     public IReadOnlyCollection<Achievement> Claimed => _claimed;
+
+    // Market deals bought and boosts waiting (read-only from outside: only the Town changes it).
+    public MarketState Market => _market;
 
     // Lifetime counts that can't be worked out from the lists (cleared obstacles are gone, for example).
     public int ObstaclesCleared { get; private set; }
@@ -105,7 +109,7 @@ public class Town
         QuestSize.Medium when HasPerk(Perk.StrongerCarts) => 1,
         QuestSize.Big when HasPerk(Perk.RoyalSeal) => 1,
         _ => 0
-    };
+    } + _market.ExtraRewardsOn(size, Today);
 
     // How many more quests of this size can still give gold today.
     public int RemainingRewardsToday(QuestSize size) =>
@@ -120,6 +124,13 @@ public class Town
 
         bool rewardAllowed = RemainingRewardsToday(quest.Size) > 0;
         int reward = quest.Complete(_time.GetLocalNow().DateTime, rewardAllowed, proofPhoto);
+
+        // A "double gold" deal from the Market for this size doubles the whole reward.
+        if (reward > 0 && _market.UseDoubleQuest(quest.Size))
+        {
+            reward *= 2;
+        }
+
         Gold += reward;
         return reward;
     }
@@ -206,10 +217,19 @@ public class Town
 
     // ---------- Buildings: building new ones ----------
 
-    // What the next building of this type costs. Grows with each copy you own.
-    public int BuildCost(BuildingType type) =>
-        (int)Math.Round(Building.BaseCostFor(type) * (1 + CopyCostStep * CountOf(type)),
-            MidpointRounding.AwayFromZero);
+    // What the next building of this type costs. Grows with each copy you own,
+    // and is 25% cheaper while a Market "build discount" is waiting.
+    public int BuildCost(BuildingType type)
+    {
+        double cost = Building.BaseCostFor(type) * (1 + CopyCostStep * CountOf(type));
+
+        if (_market.BuildDiscounts > 0)
+        {
+            cost *= 1 - MarketDeals.BuildDiscountRate;
+        }
+
+        return (int)Math.Round(cost, MidpointRounding.AwayFromZero);
+    }
 
     public bool CanAfford(BuildingType type) => Gold >= BuildCost(type);
 
@@ -228,6 +248,7 @@ public class Town
         }
 
         Gold -= cost;
+        _market.UseBuildDiscount();   // uses the discount if there was one
         var building = new Building(type, position);
 
         // A new farm needs a day to grow: its first harvest is ready tomorrow.
@@ -362,6 +383,53 @@ public class Town
         ChosenTitle = achievement;
     }
 
+    // ---------- The Market's daily deals ----------
+
+    // The level of the town's best Market (0 without one). More level = more and cheaper deals.
+    public int MarketLevel =>
+        _buildings.Where(b => b.Type == BuildingType.Market).Select(b => b.Level).DefaultIfEmpty(0).Max();
+
+    // Today's deals. They are worked out from the date, so they stay the same all day.
+    public IReadOnlyList<Deal> TodaysDeals => MarketDeals.For(Today, MarketLevel, Name);
+
+    public bool IsDealBought(int index) => _market.IsBought(index, Today);
+
+    public bool CanBuyDeal(int index)
+    {
+        var deals = TodaysDeals;
+        return index >= 0 && index < deals.Count && !IsDealBought(index) && Gold >= deals[index].Price;
+    }
+
+    // Pays for one of today's deals and adds its boost.
+    public void BuyDeal(int index)
+    {
+        var deals = TodaysDeals;
+
+        if (deals.Count == 0)
+        {
+            throw new InvalidOperationException("Build a Market first: it has new deals every day.");
+        }
+
+        if (index < 0 || index >= deals.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index), "There is no such deal today.");
+        }
+
+        if (IsDealBought(index))
+        {
+            throw new InvalidOperationException("You already bought this deal today.");
+        }
+
+        var deal = deals[index];
+        if (Gold < deal.Price)
+        {
+            throw new InvalidOperationException($"Not enough gold: this deal costs {deal.Price}, you have {Gold}.");
+        }
+
+        Gold -= deal.Price;
+        _market.Apply(deal, index, Today);
+    }
+
     // ---------- The forge (unlocked by the Blacksmith) ----------
 
     // The level of the town's best Blacksmith (0 without one). It decides which perks can be forged.
@@ -424,14 +492,17 @@ public class Town
         }
 
         int gold = HarvestAmountOf(building);
+        _market.UseHarvestBoost();    // uses the golden harvest if there was one
         Gold += gold;
         building.MarkHarvested(Today);
         HarvestsCollected++;
         return gold;
     }
 
-    // What a building's harvest is worth for this town, with Better Plows if it has them.
-    public int HarvestAmountOf(Building building) => WithHarvestBonus(building.HarvestAmount);
+    // What a building's harvest is worth for this town: with Better Plows if it has them,
+    // and doubled while a Market "golden harvest" is waiting.
+    public int HarvestAmountOf(Building building) =>
+        WithHarvestBonus(building.HarvestAmount) * (_market.HarvestBoosts > 0 ? 2 : 1);
 
     public int WithHarvestBonus(int amount) => HasPerk(Perk.BetterPlows)
         ? (int)Math.Round(amount * (1 + Forge.HarvestBonus), MidpointRounding.AwayFromZero)
@@ -447,10 +518,18 @@ public class Town
     public Obstacle? ObstacleAt(GridPosition position) =>
         _obstacles.FirstOrDefault(o => o.Position == position);
 
-    // What clearing costs for this town: half with Sharper Axes.
-    public int ClearCostOf(Obstacle obstacle) => HasPerk(Perk.SharperAxes)
-        ? (int)Math.Round(obstacle.ClearCost * Forge.ClearingDiscount, MidpointRounding.AwayFromZero)
-        : obstacle.ClearCost;
+    // What clearing costs for this town: free with a Market deal, half with Sharper Axes.
+    public int ClearCostOf(Obstacle obstacle)
+    {
+        if (_market.FreeClearings > 0)
+        {
+            return 0;
+        }
+
+        return HasPerk(Perk.SharperAxes)
+            ? (int)Math.Round(obstacle.ClearCost * Forge.ClearingDiscount, MidpointRounding.AwayFromZero)
+            : obstacle.ClearCost;
+    }
 
     public bool CanClear(Guid obstacleId) => Gold >= ClearCostOf(GetObstacle(obstacleId));
 
@@ -467,6 +546,10 @@ public class Town
         }
 
         Gold -= cost;
+        if (cost == 0)
+        {
+            _market.UseFreeClearing();
+        }
         _obstacles.Remove(obstacle);
         ObstaclesCleared++;
     }
@@ -501,7 +584,8 @@ public class Town
         HarvestsCollected,
         BestHabitStreak,
         _claimed.ToList(),
-        ChosenTitle);
+        ChosenTitle,
+        _market.ToSnapshot());
 
     // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
@@ -559,6 +643,8 @@ public class Town
                 town._claimed.Add(achievement);
             }
         }
+
+        town._market = MarketState.FromSnapshot(data.Market);
 
         // The chosen title only counts if it was really claimed.
         if (data.ChosenTitle is Achievement chosen && town._claimed.Contains(chosen))

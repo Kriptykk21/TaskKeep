@@ -1760,3 +1760,13 @@ input {
 .sheet .secondary-btn {
     margin-top: 16px;
 }
+
+/* ---------- Market ---------- */
+
+.market-bubble {
+    background: var(--parchment);
+}
+
+.market-boosts {
+    margin-top: 10px;
+}
