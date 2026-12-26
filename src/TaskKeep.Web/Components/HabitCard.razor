@@ -23,7 +23,17 @@
     }
     else
     {
-        <button type="button" class="complete" @onclick="() => OnComplete.InvokeAsync(Habit)">Done</button>
+        <div class="notice-actions">
+            <button type="button" class="complete" @onclick="() => OnComplete.InvokeAsync(Habit)">Done</button>
+
+            @if (OnFocus.HasDelegate)
+            {
+                <button type="button" class="focus-btn" aria-label="Focus on this habit"
+                        @onclick="() => OnFocus.InvokeAsync(Habit)">
+                    🍅
+                </button>
+            }
+        </div>
     }
 
     @if (!confirmRemove)
@@ -46,6 +56,9 @@
     [Parameter] public int Streak { get; set; }
     [Parameter] public EventCallback<Habit> OnComplete { get; set; }
     [Parameter] public EventCallback<Habit> OnRemove { get; set; }
+
+    // The 🍅 button: start a focus session on this habit.
+    [Parameter] public EventCallback<Habit> OnFocus { get; set; }
 
     private bool confirmRemove;
 

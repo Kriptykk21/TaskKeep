@@ -17,6 +17,7 @@ public static class AchievementText
         Achievement.TamerOfTheWild => "Tamer of the wild",
         Achievement.Legendary => "Legendary",
         Achievement.Magnificent => "Magnificent",
+        Achievement.Focused => "Focused",
         _ => a.ToString()
     };
 
@@ -32,6 +33,7 @@ public static class AchievementText
         Achievement.TamerOfTheWild => "Clear all the wild land.",
         Achievement.Legendary => "Complete 100 quests.",
         Achievement.Magnificent => "Have every kind of building at level 5.",
+        Achievement.Focused => "Finish 10 focus rounds.",
         _ => ""
     };
 }

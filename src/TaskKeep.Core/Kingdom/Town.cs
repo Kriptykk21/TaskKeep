@@ -48,6 +48,13 @@ public class Town
     public int HarvestsCollected { get; private set; }
     public int BestHabitStreak { get; private set; }
 
+    // Lifetime focus numbers (Pomodoro).
+    public int PomodorosCompleted { get; private set; }
+    public int FocusMinutesTotal { get; private set; }
+
+    // The running focus session, or null.
+    public FocusSession? Focus { get; private set; }
+
     // The achievement whose title is shown in the banner, or null for none.
     public Achievement? ChosenTitle { get; private set; }
 
@@ -359,6 +366,7 @@ public class Town
             Achievement.TamerOfTheWild => ObstaclesCleared > 0 && _obstacles.Count == 0 ? 1 : 0,
             Achievement.Magnificent => Enum.GetValues<BuildingType>()
                 .Count(type => _buildings.Any(b => b.Type == type && b.IsMaxLevel)),
+            Achievement.Focused => PomodorosCompleted,
             _ => 0
         };
 
@@ -413,6 +421,89 @@ public class Town
 
         ChosenTitle = achievement;
     }
+
+    // ---------- Focus sessions (Pomodoro, unlocked by the Library) ----------
+
+    // The level of the town's best Library (0 without one). It decides which presets can be used.
+    public int LibraryLevel =>
+        _buildings.Where(b => b.Type == BuildingType.Library).Select(b => b.Level).DefaultIfEmpty(0).Max();
+
+    public bool CanUsePreset(FocusPreset preset) => LibraryLevel >= FocusPresets.RequiredLevel(preset);
+
+    // Starts a focus session, on a quest, a habit, or on nothing (questId and habitId both null).
+    // Custom minutes are only used with the Custom preset. A running session is replaced.
+    public FocusSession StartFocus(FocusPreset preset, Guid? questId = null, Guid? habitId = null,
+        int customFocus = 25, int customBreak = 5)
+    {
+        if (LibraryLevel == 0)
+        {
+            throw new InvalidOperationException("Build a Library first: it unlocks focus sessions.");
+        }
+
+        if (!CanUsePreset(preset))
+        {
+            throw new InvalidOperationException($"This preset needs a level {FocusPresets.RequiredLevel(preset)} Library.");
+        }
+
+        string label = "Free focus";
+        if (questId is Guid qid)
+        {
+            var quest = _quests.FirstOrDefault(q => q.Id == qid && q.IsActive)
+                ?? throw new ArgumentException("That quest isn't on the board.", nameof(questId));
+            label = quest.Title;
+        }
+        else if (habitId is Guid hid)
+        {
+            label = GetHabit(hid).Title;
+        }
+
+        var (focus, shortBreak, longBreak) = FocusPresets.Lengths(preset);
+        if (preset == FocusPreset.Custom)
+        {
+            focus = Math.Clamp(customFocus, FocusPresets.MinMinutes, FocusPresets.MaxMinutes);
+            shortBreak = Math.Clamp(customBreak, FocusPresets.MinMinutes, FocusPresets.MaxMinutes);
+            longBreak = Math.Min(FocusPresets.MaxMinutes, shortBreak * 3);
+        }
+
+        Focus = FocusSession.Start(label, preset, focus, shortBreak, longBreak, Now, questId, habitId);
+        return Focus;
+    }
+
+    // Moves the session on when a phase's time is up, and counts finished focus rounds.
+    // Returns the phases that ended (the app plays a chime for them). Call it often while focusing.
+    public IReadOnlyList<FocusPhase> UpdateFocus()
+    {
+        if (Focus is null)
+        {
+            return Array.Empty<FocusPhase>();
+        }
+
+        var ended = Focus.Advance(Now);
+        int rounds = ended.Count(p => p == FocusPhase.Focus);
+        PomodorosCompleted += rounds;
+        FocusMinutesTotal += rounds * Focus.FocusMinutes;
+        return ended;
+    }
+
+    public void PauseFocus() => RunningFocus().Pause(Now);
+
+    public void ResumeFocus() => RunningFocus().Resume(Now);
+
+    public void StartNextFocusRound()
+    {
+        UpdateFocus();
+        RunningFocus().StartNextRound(Now);
+    }
+
+    // Ends the session. Finished rounds stay counted.
+    public void StopFocus()
+    {
+        UpdateFocus();
+        Focus = null;
+    }
+
+    private FocusSession RunningFocus() =>
+        Focus ?? throw new InvalidOperationException("There is no focus session running.");
 
     // ---------- The Market's daily deals ----------
 
@@ -616,7 +707,10 @@ public class Town
         BestHabitStreak,
         _claimed.ToList(),
         ChosenTitle,
-        _market.ToSnapshot());
+        _market.ToSnapshot(),
+        Focus?.ToSnapshot(),
+        PomodorosCompleted,
+        FocusMinutesTotal);
 
     // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
@@ -676,6 +770,9 @@ public class Town
         }
 
         town._market = MarketState.FromSnapshot(data.Market);
+        town.Focus = FocusSession.FromSnapshot(data.Focus);
+        town.PomodorosCompleted = Math.Max(0, data.PomodorosCompleted);
+        town.FocusMinutesTotal = Math.Max(0, data.FocusMinutesTotal);
 
         // The chosen title only counts if it was really claimed.
         if (data.ChosenTitle is Achievement chosen && town._claimed.Contains(chosen))

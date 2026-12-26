@@ -1,0 +1,321 @@
+﻿@page "/focus"
+@implements IDisposable
+@using System.Globalization
+@using TaskKeep.Core.Kingdom
+@using TaskKeep.Core.Quests
+@using Microsoft.JSInterop
+@inject GameService Game
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Focus – TaskKeep</PageTitle>
+
+@if (Game.Town is { } town)
+{
+    <section class="board-page focus-page">
+        <header class="board-top">
+            <a class="board-back" href="@BackLink">← Back</a>
+            <h1 class="board-sign">Focus</h1>
+            <span class="board-gold">🪙 @town.Gold</span>
+        </header>
+
+        @if (message is not null)
+        {
+            <p class="board-toast">@message</p>
+        }
+
+        @if (town.LibraryLevel == 0)
+        {
+            @* Locked: no Library yet *@
+            <div class="chronicle-page focus-locked">
+                <h2 class="chronicle-heading">📚 The Library is closed</h2>
+                <p>Build a Library in your town to unlock focus sessions: work 25 minutes, rest 5, and repeat.</p>
+                <a class="primary focus-link" href="">Back to the town</a>
+            </div>
+        }
+        else if (town.Focus is null)
+        {
+            @* Setup: what to focus on, and how long *@
+            <div class="chronicle-page">
+                <h2 class="chronicle-heading">🍅 Focus on</h2>
+                <p class="focus-label">@SetupLabel(town)</p>
+
+                <h2 class="chronicle-heading">Rhythm</h2>
+                <div class="preset-list">
+                    @foreach (var preset in Enum.GetValues<FocusPreset>())
+                    {
+                        bool unlocked = town.CanUsePreset(preset);
+
+                        <button type="button"
+                                class="preset @(preset == chosenPreset ? "selected" : "") @(unlocked ? "" : "locked")"
+                                disabled="@(!unlocked)"
+                                @onclick="() => chosenPreset = preset">
+                            <span class="preset-name">@PresetName(preset)</span>
+                            <span class="preset-sub">
+                                @(unlocked ? PresetLengths(preset) : $"Library level {FocusPresets.RequiredLevel(preset)}")
+                            </span>
+                        </button>
+                    }
+                </div>
+
+                @if (chosenPreset == FocusPreset.Custom)
+                {
+                    <div class="custom-lengths">
+                        <label for="custom-focus">Focus (minutes)</label>
+                        <input id="custom-focus" type="number" min="1" max="180" @bind="customFocus" />
+                        <label for="custom-break">Break (minutes)</label>
+                        <input id="custom-break" type="number" min="1" max="180" @bind="customBreak" />
+                    </div>
+                }
+
+                <button type="button" class="primary" @onclick="Start">Start focusing</button>
+                <p class="focus-note">The timer keeps going if you leave this screen or lock your phone.</p>
+            </div>
+        }
+        else
+        {
+            var session = town.Focus!;
+            var now = town.Now;
+
+            @* Running: the big hourglass *@
+            <div class="focus-clock @PhaseClass(session.Phase)">
+                <p class="focus-phase">@PhaseTitle(session)</p>
+
+                <div class="focus-ring">
+                    <svg viewBox="0 0 200 200" aria-hidden="true">
+                        <circle class="ring-track" cx="100" cy="100" r="90" />
+                        <circle class="ring-fill" cx="100" cy="100" r="90" style="@RingStyle(session.Progress(now))" />
+                    </svg>
+                    <span class="focus-time">@Clock(session, now)</span>
+                </div>
+
+                <p class="focus-label">@session.Label</p>
+
+                @* One dot per round until the long break *@
+                <div class="focus-rounds" aria-label="@session.RoundsDone rounds done">
+                    @for (int i = 1; i <= FocusPresets.RoundsBeforeLongBreak; i++)
+                    {
+                        int filled = session.RoundsDone % FocusPresets.RoundsBeforeLongBreak;
+                        bool full = session.RoundsDone > 0 && filled == 0 && session.Phase != FocusPhase.Focus;
+                        <span class="round-dot @(i <= filled || full ? "done" : "")"></span>
+                    }
+                </div>
+
+                <div class="focus-buttons">
+                    @if (session.Phase == FocusPhase.Ready)
+                    {
+                        <button type="button" class="primary" @onclick="NextRound">Start round @(session.RoundsDone + 1)</button>
+                    }
+                    else if (session.IsPaused)
+                    {
+                        <button type="button" class="primary" @onclick="Resume">Resume</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="secondary-btn" @onclick="Pause">Pause</button>
+                    }
+
+                    <button type="button" class="link-button focus-stop" @onclick="Stop">Stop the session</button>
+                </div>
+
+                <p class="focus-note">Rounds today in this session: @session.RoundsDone · All time: @town.PomodorosCompleted</p>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    // Where the session was started from: ?quest=… or ?habit=… in the address.
+    [SupplyParameterFromQuery] public Guid? Quest { get; set; }
+    [SupplyParameterFromQuery] public Guid? Habit { get; set; }
+
+    private FocusPreset chosenPreset = FocusPreset.Classic;
+    private int customFocus = 25;
+    private int customBreak = 5;
+    private string? message;
+    private PeriodicTimer? ticker;
+
+    // Back to the quest board if we came from a quest or habit, otherwise to the town.
+    private string BackLink => Quest is not null || Habit is not null ? "quests" : "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Game.HasTown)
+        {
+            Nav.NavigateTo("create");
+            return;
+        }
+
+        await Update();
+        _ = TickAsync();
+    }
+
+    // Once a second: move the session on, and play the chime when a phase ends.
+    private async Task TickAsync()
+    {
+        ticker = new PeriodicTimer(TimeSpan.FromSeconds(1));
+
+        try
+        {
+            while (await ticker.WaitForNextTickAsync())
+            {
+                await Update();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The page was closed while waiting.
+        }
+    }
+
+    private async Task Update()
+    {
+        var ended = Game.Town!.UpdateFocus();
+        if (ended.Count == 0)
+        {
+            return;
+        }
+
+        message = ended[^1] == FocusPhase.Focus
+            ? "🍅 Round done! Time for a break."
+            : "☀️ Break's over. Ready for the next round?";
+
+        await Chime();
+        await Game.SaveAsync();
+    }
+
+    public void Dispose()
+    {
+        ticker?.Dispose();
+    }
+
+    // ---------- Buttons ----------
+
+    private async Task Start()
+    {
+        await UnlockSound();   // phones only allow sound after a tap, so we "wake it up" here
+
+        try
+        {
+            Game.Town!.StartFocus(chosenPreset, Quest, Quest is null ? Habit : null, customFocus, customBreak);
+            message = null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            message = ex.Message;
+            return;
+        }
+
+        await Game.SaveAsync();
+    }
+
+    private async Task Pause()
+    {
+        Game.Town!.PauseFocus();
+        await Game.SaveAsync();
+    }
+
+    private async Task Resume()
+    {
+        await UnlockSound();
+        Game.Town!.ResumeFocus();
+        await Game.SaveAsync();
+    }
+
+    private async Task NextRound()
+    {
+        await UnlockSound();
+        Game.Town!.StartNextFocusRound();
+        message = null;
+        await Game.SaveAsync();
+    }
+
+    private async Task Stop()
+    {
+        Game.Town!.StopFocus();
+        message = "Session ended. Well done!";
+        await Game.SaveAsync();
+    }
+
+    // ---------- Sound (in taskkeep.js) ----------
+
+    private async Task Chime()
+    {
+        try { await JS.InvokeVoidAsync("taskKeep.chime"); }
+        catch (JSException) { /* no sound, no problem */ }
+    }
+
+    private async Task UnlockSound()
+    {
+        try { await JS.InvokeVoidAsync("taskKeep.unlockSound"); }
+        catch (JSException) { }
+    }
+
+    // ---------- Texts ----------
+
+    private string SetupLabel(Town town)
+    {
+        if (Quest is Guid questId && town.ActiveQuests.FirstOrDefault(q => q.Id == questId) is { } quest)
+        {
+            return quest.Title;
+        }
+
+        if (Habit is Guid habitId && town.Habits.FirstOrDefault(h => h.Id == habitId) is { } habit)
+        {
+            return habit.Title;
+        }
+
+        return "Free focus (no quest)";
+    }
+
+    private static string PresetName(FocusPreset preset) => preset switch
+    {
+        FocusPreset.Classic => "Classic",
+        FocusPreset.Quick => "Quick",
+        FocusPreset.Deep => "Deep work",
+        FocusPreset.Marathon => "Marathon",
+        FocusPreset.Custom => "Custom",
+        _ => preset.ToString()
+    };
+
+    private static string PresetLengths(FocusPreset preset)
+    {
+        if (preset == FocusPreset.Custom)
+        {
+            return "your own minutes";
+        }
+
+        var (focus, shortBreak, longBreak) = FocusPresets.Lengths(preset);
+        return $"{focus} / {shortBreak} min · long break {longBreak}";
+    }
+
+    private static string PhaseTitle(FocusSession session) => session.Phase switch
+    {
+        FocusPhase.Focus => session.IsPaused ? "Paused" : "Focus",
+        FocusPhase.Break => session.IsPaused ? "Paused" : "Short break",
+        FocusPhase.LongBreak => session.IsPaused ? "Paused" : "Long break",
+        _ => "Ready for the next round"
+    };
+
+    private static string PhaseClass(FocusPhase phase) => phase switch
+    {
+        FocusPhase.Focus => "phase-focus",
+        FocusPhase.Ready => "phase-ready",
+        _ => "phase-break"
+    };
+
+    private static string Clock(FocusSession session, DateTime now)
+    {
+        var left = session.Phase == FocusPhase.Ready ? TimeSpan.Zero : session.Remaining(now);
+        int minutes = (int)left.TotalMinutes;
+        return $"{minutes:00}:{left.Seconds:00}";
+    }
+
+    // The ring is a circle drawn with a dashed line: the dash length shows how much is done.
+    private const double RingLength = 2 * Math.PI * 90;
+
+    private static string RingStyle(double progress) =>
+        "stroke-dasharray: " + RingLength.ToString("0.##", CultureInfo.InvariantCulture) +
+        "; stroke-dashoffset: " + (RingLength * (1 - progress)).ToString("0.##", CultureInfo.InvariantCulture) + ";";
+}

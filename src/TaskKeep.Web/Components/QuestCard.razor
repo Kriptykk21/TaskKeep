@@ -49,6 +49,14 @@
                     @onclick="() => OnComplete.InvokeAsync(new QuestCompletion(Quest, null))">
                 Done
             </button>
+
+            @if (OnFocus.HasDelegate)
+            {
+                <button type="button" class="focus-btn" aria-label="Focus on this quest"
+                        @onclick="() => OnFocus.InvokeAsync(Quest)">
+                    🍅
+                </button>
+            }
         </div>
     }
 
@@ -68,6 +76,9 @@
 
     // The current time, from the page (it ticks every second while the board is open).
     [Parameter] public DateTime Now { get; set; } = DateTime.Now;
+
+    // The 🍅 button: start a focus session on this quest (only shown when the page listens).
+    [Parameter] public EventCallback<Quest> OnFocus { get; set; }
 
     // The page listens to this. It says how the quest was completed.
     [Parameter] public EventCallback<QuestCompletion> OnComplete { get; set; }

@@ -56,6 +56,20 @@ public record MarketSnapshot(          // Version 10.
     DateTime? ExtraDay,
     List<QuestSize>? ExtraRewards);
 
+public record FocusSnapshot(           // Version 12.
+    Guid? QuestId,
+    Guid? HabitId,
+    string? Label,
+    FocusPreset Preset,
+    int FocusMinutes,
+    int BreakMinutes,
+    int LongBreakMinutes,
+    FocusPhase Phase,
+    DateTime PhaseStartedAt,
+    DateTime? PausedAt,
+    long PausedTicks,
+    int RoundsDone);
+
 public record TownSnapshot(
     int Version,
     string Name,
@@ -72,7 +86,10 @@ public record TownSnapshot(
     int BestHabitStreak = 0,
     List<Achievement>? Claimed = null,         // …the achievements claimed at the Castle…
     Achievement? ChosenTitle = null,           // …and the title shown in the banner.
-    MarketSnapshot? Market = null)             // Version 10. Market deals bought and boosts waiting.
+    MarketSnapshot? Market = null,             // Version 10. Market deals bought and boosts waiting.
+    FocusSnapshot? Focus = null,               // Version 12. The running focus session, if any…
+    int PomodorosCompleted = 0,                // …and lifetime focus numbers.
+    int FocusMinutesTotal = 0)
 {
     // Version 1: first release.
     // Version 2: added photo proof on quests.
@@ -85,5 +102,6 @@ public record TownSnapshot(
     // Version 9: achievements and titles from the Castle.
     // Version 10: daily deals and boosts from the Market.
     // Version 11: quests can have a time limit and fail.
-    public const int CurrentVersion = 11;
+    // Version 12: the Library and focus sessions (Pomodoro).
+    public const int CurrentVersion = 12;
 }

@@ -55,6 +55,7 @@ public class Building
         BuildingType.Blacksmith => 60,
         BuildingType.Market => 80,
         BuildingType.Castle => 200,
+        BuildingType.Library => 70,
         _ => 0
     };
 

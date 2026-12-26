@@ -48,7 +48,8 @@
                                DoneToday="town.IsHabitDoneToday(habit.Id)"
                                Streak="town.HabitStreak(habit.Id)"
                                OnComplete="h => CompleteHabit(h.Id)"
-                               OnRemove="h => RemoveHabit(h.Id)" />
+                               OnRemove="h => RemoveHabit(h.Id)"
+                               OnFocus="FocusOnHabit" />
                 }
 
                 @if (!town.Habits.Any())
@@ -64,7 +65,8 @@
         <div class="board-grid">
             @foreach (var quest in town.ActiveQuests)
             {
-                <QuestCard @key="quest.Id" Quest="quest" Now="town.Now" OnComplete="CompleteQuest" />
+                <QuestCard @key="quest.Id" Quest="quest" Now="town.Now" OnComplete="CompleteQuest"
+                           OnFocus="FocusOnQuest" />
             }
 
             <button type="button" class="notice notice-new" @onclick="OpenForm">
@@ -193,6 +195,11 @@
 }
 
 @code {
+    // 🍅 on a poster: open the focus timer for that quest or habit.
+    private void FocusOnQuest(Quest quest) => Nav.NavigateTo($"focus?quest={quest.Id}");
+
+    private void FocusOnHabit(Habit habit) => Nav.NavigateTo($"focus?habit={habit.Id}");
+
     private string newTitle = "";
     private QuestSize newSize = QuestSize.Small;
     private string? errorMessage;

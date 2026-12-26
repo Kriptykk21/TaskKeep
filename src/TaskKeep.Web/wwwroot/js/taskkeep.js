@@ -156,7 +156,45 @@
         zoomAt(e.clientX, e.clientY, camera.zoom * Math.exp(-e.deltaY * 0.0015));
     }
 
+    // ---------- Sound (for the focus timer) ----------
+    // Phones only allow sound after the player taps something, so unlockSound() is called on a tap
+    // (Start, Resume) and keeps the audio ready for the chime that comes later.
+    let audio = null;
+
+    function getAudio() {
+        if (!audio) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return null;
+            audio = new AudioContext();
+        }
+        if (audio.state === 'suspended') audio.resume();
+        return audio;
+    }
+
+    // Three soft rising notes, made in code (no sound file needed).
+    function chime() {
+        const ctx = getAudio();
+        if (!ctx) return;
+
+        [660, 880, 990].forEach((frequency, i) => {
+            const start = ctx.currentTime + i * 0.22;
+            const tone = ctx.createOscillator();
+            const volume = ctx.createGain();
+            tone.type = 'sine';
+            tone.frequency.value = frequency;
+            volume.gain.setValueAtTime(0.0001, start);
+            volume.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
+            volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.7);
+            tone.connect(volume).connect(ctx.destination);
+            tone.start(start);
+            tone.stop(start + 0.75);
+        });
+    }
+
     window.taskKeep = {
+        unlockSound: () => { getAudio(); },
+        chime: chime,
+
         // Where an element is on the screen right now: [left, top, width, height] in CSS pixels.
         rect: (element) => {
             const r = element.getBoundingClientRect();

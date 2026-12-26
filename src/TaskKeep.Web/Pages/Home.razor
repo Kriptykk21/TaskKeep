@@ -77,6 +77,21 @@
                         <MarketPanel Town="town" OnBuy="BuyDeal" />
                     }
 
+                    @if (selected.Type == BuildingType.Library)
+                    {
+                        <div class="building-job">
+                            <p class="building-job-text">
+                                📚 Unlocks <strong>focus sessions</strong> (Pomodoro): work, rest, repeat.
+                                @if (!selected.IsMaxLevel)
+                                {
+                                    <span>Every level unlocks a new rhythm.</span>
+                                }
+                            </p>
+                            <p class="building-job-wait">Focus rounds so far: @town.PomodorosCompleted (@town.FocusMinutesTotal minutes).</p>
+                            <a class="btn harvest-btn focus-link" href="focus">🍅 Start a focus session</a>
+                        </div>
+                    }
+
                     @if (selected.Type == BuildingType.Castle)
                     {
                         <div class="building-job">
@@ -124,6 +139,9 @@
             </button>
 
             <button type="button" class="fab-small" aria-label="Back to the middle of the town" @onclick="CenterCamera">🧭</button>
+
+            <a class="fab-small fab-small-left @(town.Focus is not null ? "running" : "")" href="focus"
+               aria-label="@(town.Focus is not null ? "Back to your focus session" : "Start a focus session")">🍅</a>
 
             <a class="fab" href="quests" aria-label="Quests (@activeQuests active)">
                 <span class="fab-icon">📜</span>

@@ -1,4 +1,6 @@
-﻿namespace TaskKeep.Core.Kingdom;
+﻿using TaskKeep.Core.Buildings;
+
+namespace TaskKeep.Core.Kingdom;
 
 /// <summary>Things a ruler can achieve. Each one, once claimed at the Castle, gives gold and a title.</summary>
 public enum Achievement
@@ -12,7 +14,8 @@ public enum Achievement
     Brave,          // complete 10 Big quests
     TamerOfTheWild, // clear all the wild land
     Legendary,      // complete 100 quests
-    Magnificent     // own every building type at level 5
+    Magnificent,    // own every building type at level 5
+    Focused         // NEW: finish 10 Pomodoro rounds (added last, because saves store these as numbers)
 }
 
 /// <summary>
@@ -24,7 +27,7 @@ public static class Achievements
     public static int Tier(Achievement a) => a switch
     {
         Achievement.FirstSteps or Achievement.Builder => 1,
-        Achievement.Woodcutter or Achievement.Diligent => 2,
+        Achievement.Woodcutter or Achievement.Diligent or Achievement.Focused => 2,
         Achievement.Steadfast or Achievement.Farmer => 3,
         Achievement.Brave or Achievement.TamerOfTheWild => 4,
         _ => 5
@@ -42,7 +45,8 @@ public static class Achievements
         Achievement.Brave => 10,
         Achievement.TamerOfTheWild => 1,   // 1 = "the land is clear"
         Achievement.Legendary => 100,
-        Achievement.Magnificent => 5,      // building types at level 5
+        Achievement.Magnificent => Enum.GetValues<BuildingType>().Length, // every building type at level 5
+        Achievement.Focused => 10,
         _ => int.MaxValue
     };
 
@@ -68,6 +72,7 @@ public static class Achievements
         Achievement.TamerOfTheWild => "the Tamer of the Wild",
         Achievement.Legendary => "the Legendary",
         Achievement.Magnificent => "the Magnificent",
+        Achievement.Focused => "the Focused",
         _ => ""
     };
 }

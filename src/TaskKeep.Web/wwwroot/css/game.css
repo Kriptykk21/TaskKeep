@@ -1835,3 +1835,210 @@ input {
     font-size: 13px;
     color: var(--red);
 }
+/* ---------- Focus (Pomodoro) ---------- */
+
+/* 🍅 on the town, bottom left above Build */
+.fab-small-left {
+    right: auto;
+    left: max(16px, calc(50% - 260px + 16px));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+    .fab-small-left.running {
+        background: var(--gold);
+        animation: timer-pulse 1s ease-in-out infinite alternate;
+    }
+
+/* 🍅 on posters */
+.focus-btn {
+    min-height: 38px;
+    min-width: 40px;
+    font-size: 18px;
+    background: var(--parchment-dark);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.focus-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.focus-locked p {
+    margin: 0 0 12px;
+}
+
+.focus-label {
+    margin: 0 0 12px;
+    font-family: Cinzel, Georgia, serif;
+    font-size: 18px;
+    font-weight: 700;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.focus-note {
+    margin: 10px 0 0;
+    font-size: 13px;
+    text-align: center;
+    color: var(--ink-soft);
+}
+
+/* Preset choices */
+.preset-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.preset {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px 12px;
+    font: inherit;
+    text-align: left;
+    color: var(--ink);
+    background: #fffaf0;
+    border: 2px solid var(--parchment-dark);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+    .preset.selected {
+        border-color: var(--gold);
+        background: #fff3d6;
+    }
+
+    .preset.locked {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+.preset-name {
+    font-family: Cinzel, Georgia, serif;
+    font-weight: 700;
+}
+
+.preset-sub {
+    font-size: 12px;
+    color: var(--ink-soft);
+}
+
+.custom-lengths {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 10px;
+    margin-bottom: 14px;
+}
+
+/* The running clock */
+.focus-clock {
+    margin-top: 18px;
+    padding: 18px 16px 16px;
+    text-align: center;
+    color: var(--ink);
+    background: var(--parchment);
+    border-radius: 12px;
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+}
+
+.focus-phase {
+    margin: 0;
+    font-family: Cinzel, Georgia, serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--red);
+}
+
+.phase-break .focus-phase {
+    color: #4f6b28;
+}
+
+.focus-ring {
+    position: relative;
+    width: min(70vw, 260px);
+    aspect-ratio: 1;
+    margin: 12px auto;
+}
+
+    .focus-ring svg {
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg); /* start the ring at the top */
+    }
+
+.ring-track {
+    fill: none;
+    stroke: var(--parchment-dark);
+    stroke-width: 12;
+}
+
+.ring-fill {
+    fill: none;
+    stroke: var(--red);
+    stroke-width: 12;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear;
+}
+
+.phase-break .ring-fill {
+    stroke: #6b8f3a;
+}
+
+.phase-ready .ring-fill {
+    stroke: var(--gold);
+}
+
+.focus-time {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Cinzel, Georgia, serif;
+    font-size: clamp(36px, 12vw, 56px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.focus-rounds {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.round-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--parchment-dark);
+}
+
+    .round-dot.done {
+        background: var(--red);
+    }
+
+.focus-buttons {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+
+    .focus-buttons .secondary-btn {
+        margin-top: 0;
+    }
+
+.focus-stop {
+    align-self: center;
+}
