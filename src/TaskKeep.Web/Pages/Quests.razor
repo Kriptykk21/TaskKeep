@@ -1,4 +1,5 @@
 ﻿@page "/quests"
+@implements IDisposable
 @inject GameService Game
 @inject NavigationManager Nav
 
@@ -63,7 +64,7 @@
         <div class="board-grid">
             @foreach (var quest in town.ActiveQuests)
             {
-                <QuestCard @key="quest.Id" Quest="quest" OnComplete="CompleteQuest" />
+                <QuestCard @key="quest.Id" Quest="quest" Now="town.Now" OnComplete="CompleteQuest" />
             }
 
             <button type="button" class="notice notice-new" @onclick="OpenForm">
@@ -71,6 +72,18 @@
                 <span>Post a new quest</span>
             </button>
         </div>
+
+        @* Quests whose time ran out: the last few, as a warning *@
+        @if (town.FailedQuests.Any())
+        {
+            <h2 class="board-heading">Time ran out</h2>
+            <div class="board-grid">
+                @foreach (var quest in town.FailedQuests.Reverse().Take(6))
+                {
+                    <QuestCard @key="quest.Id" Quest="quest" Now="town.Now" />
+                }
+            </div>
+        }
 
         @if (town.CompletedQuests.Any())
         {
@@ -123,6 +136,32 @@
                 }
             </div>
 
+            @* Optional time limit (only for one-time quests) *@
+            @if (!repeatDaily)
+            {
+                <span class="label">Time limit (optional)</span>
+                <div class="time-choices">
+                    @foreach (var option in TimeOptions)
+                    {
+                        <button type="button"
+                                class="title-choice @(timeChoice == option.Key ? "selected" : "")"
+                                @onclick="() => ChooseTime(option.Key)">
+                            @option.Label
+                        </button>
+                    }
+                </div>
+
+                @if (timeChoice == "deadline")
+                {
+                    <input type="datetime-local" class="deadline-input" @bind="deadline" />
+                }
+
+                @if (timeChoice != "none")
+                {
+                    <p class="time-warning">⏳ If the time runs out before you finish, the quest fails and gives no gold.</p>
+                }
+            }
+
             @* Optional picture for the poster (habits don't have one) *@
             @if (!repeatDaily)
             {
@@ -165,17 +204,99 @@
     // true = post it as a daily habit instead of a one-time quest.
     private bool repeatDaily;
 
+    // The time limit: "none", a countdown ("15", "30", "60", "120" minutes) or "deadline".
+    private string timeChoice = "none";
+    private DateTime? deadline;
+
+    private static readonly (string Key, string Label)[] TimeOptions =
+    {
+        ("none", "No limit"),
+        ("15", "15 min"),
+        ("30", "30 min"),
+        ("60", "1 hour"),
+        ("120", "2 hours"),
+        ("deadline", "📅 Deadline")
+    };
+
+    // Ticks once a second while the board is open, so the countdowns move and overdue quests fail.
+    private PeriodicTimer? ticker;
+
     // The picture chosen for the new quest (as text), or null.
     private string? newPicture;
     private bool loadingPicture;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         if (!Game.HasTown)
         {
             Nav.NavigateTo("create");
+            return;
+        }
+
+        await CheckDeadlines();
+        _ = TickAsync();   // runs in the background until the page closes
+    }
+
+    private async Task TickAsync()
+    {
+        ticker = new PeriodicTimer(TimeSpan.FromSeconds(1));
+
+        try
+        {
+            while (await ticker.WaitForNextTickAsync())
+            {
+                await CheckDeadlines();
+                await InvokeAsync(StateHasChanged);   // redraw the countdowns
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The page was closed while waiting: nothing to do.
         }
     }
+
+    // Fails quests whose time ran out, and tells the player.
+    private async Task CheckDeadlines()
+    {
+        var failed = Game.Town!.CheckDeadlines();
+        if (failed.Count == 0)
+        {
+            return;
+        }
+
+        rewardWasGold = false;
+        rewardMessage = failed.Count == 1
+            ? $"⌛ Time's up! \"{failed[0].Title}\" has failed."
+            : $"⌛ Time's up! {failed.Count} quests have failed.";
+
+        await Save();
+    }
+
+    // Stops the ticking when you leave the page.
+    public void Dispose()
+    {
+        ticker?.Dispose();
+    }
+
+    private void ChooseTime(string choice)
+    {
+        timeChoice = choice;
+
+        // Start the date picker at tomorrow, same time, so it's never in the past.
+        if (choice == "deadline" && deadline is null)
+        {
+            var now = Game.Town!.Now;
+            deadline = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddDays(1);
+        }
+    }
+
+    // Turns the choice into the moment the quest is due, or null for no limit.
+    private DateTime? DueAt(DateTime now) => timeChoice switch
+    {
+        "none" => null,
+        "deadline" => deadline,
+        _ => now.AddMinutes(int.Parse(timeChoice))
+    };
 
     private void OpenForm()
     {
@@ -190,6 +311,8 @@
         errorMessage = null;
         newPicture = null;
         repeatDaily = false;
+        timeChoice = "none";
+        deadline = null;
     }
 
     // Runs when a picture is picked: shrink it to a small JPEG and keep it until the quest is posted.
@@ -236,12 +359,22 @@
         }
         else
         {
-            town.AddQuest(newTitle, newSize, newPicture);
+            try
+            {
+                town.AddQuest(newTitle, newSize, newPicture, DueAt(town.Now));
+            }
+            catch (ArgumentException ex)
+            {
+                errorMessage = ex.Message;
+                return;
+            }
         }
 
         newTitle = "";
         newPicture = null;
         repeatDaily = false;
+        timeChoice = "none";
+        deadline = null;
         errorMessage = null;
         formOpen = false;
 
@@ -252,7 +385,21 @@
     private async Task CompleteQuest(QuestCompletion completion)
     {
         var quest = completion.Quest;
-        int gold = Game.Town!.CompleteQuest(quest.Id, completion.Photo);
+        int gold;
+
+        try
+        {
+            gold = Game.Town!.CompleteQuest(quest.Id, completion.Photo);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // The time ran out just before Done was tapped.
+            rewardWasGold = false;
+            rewardMessage = "⌛ " + ex.Message;
+            await Save();
+            return;
+        }
+
         rewardWasGold = gold > 0;
 
         if (gold == 0)

@@ -51,8 +51,9 @@ public class Town
     // The achievement whose title is shown in the banner, or null for none.
     public Achievement? ChosenTitle { get; private set; }
 
-    public IEnumerable<Quest> ActiveQuests => _quests.Where(q => !q.IsCompleted);
+    public IEnumerable<Quest> ActiveQuests => _quests.Where(q => q.IsActive);
     public IEnumerable<Quest> CompletedQuests => _quests.Where(q => q.IsCompleted);
+    public IEnumerable<Quest> FailedQuests => _quests.Where(q => q.IsFailed);
 
     // For example "Queen Aura of Emberhold", or with a title: "Queen Aura the Builder of Emberhold".
     public string FullTitle => ChosenTitle is Achievement title
@@ -60,6 +61,9 @@ public class Town
         : $"{Ruler.DisplayName} of {Name}";
 
     private DateTime Today => _time.GetLocalNow().Date;
+
+    // The town's "now" (real time in the app, the fake clock in tests). Used for quest timers.
+    public DateTime Now => _time.GetLocalNow().DateTime;
 
     // A new town starts with the wild land: trees, bushes and rocks to clear.
     public Town(string name, Ruler ruler, TimeProvider? timeProvider = null)
@@ -90,9 +94,15 @@ public class Town
     // ---------- Quests ----------
 
     // The picture is optional: it is shown on the quest's poster.
-    public Quest AddQuest(string title, QuestSize size, string? picture = null)
+    // dueAt is optional too: a time limit. If it runs out before the quest is done, the quest fails.
+    public Quest AddQuest(string title, QuestSize size, string? picture = null, DateTime? dueAt = null)
     {
-        var quest = new Quest(title, size, picture);
+        if (dueAt is DateTime due && due <= Now)
+        {
+            throw new ArgumentException("The time limit must be in the future.", nameof(dueAt));
+        }
+
+        var quest = new Quest(title, size, picture, dueAt);
         _quests.Add(quest);
         return quest;
     }
@@ -122,6 +132,13 @@ public class Town
         var quest = _quests.FirstOrDefault(q => q.Id == questId)
             ?? throw new ArgumentException("No quest with this ID exists in this town.", nameof(questId));
 
+        // Too late: the time ran out, so the quest fails instead of being completed.
+        if (quest.IsOverdue(Now))
+        {
+            quest.Fail(quest.DueAt!.Value);
+            throw new InvalidOperationException($"Time's up! \"{quest.Title}\" has failed.");
+        }
+
         bool rewardAllowed = RemainingRewardsToday(quest.Size) > 0;
         int reward = quest.Complete(_time.GetLocalNow().DateTime, rewardAllowed, proofPhoto);
 
@@ -133,6 +150,20 @@ public class Town
 
         Gold += reward;
         return reward;
+    }
+
+    // Fails every quest whose time ran out, and returns them (so the app can tell the player).
+    // The app calls this when a page opens and while the quest board is open.
+    public IReadOnlyList<Quest> CheckDeadlines()
+    {
+        var overdue = _quests.Where(q => q.IsOverdue(Now)).ToList();
+
+        foreach (var quest in overdue)
+        {
+            quest.Fail(quest.DueAt!.Value);
+        }
+
+        return overdue;
     }
 
     // ---------- Daily habits (unlocked by the Tavern) ----------

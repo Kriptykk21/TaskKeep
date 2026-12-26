@@ -24,9 +24,21 @@ public class Quest
     public string? ProofPhoto { get; private set; }
     public bool HasProof => ProofPhoto is not null;
 
-    // NEW: a picture for the quest itself, shown on its "WANTED" poster (stored as text), or null.
+    // A picture for the quest itself, shown on its "WANTED" poster (stored as text), or null.
     public string? Picture { get; private set; }
     public bool HasPicture => Picture is not null;
+
+    // NEW: an optional time limit. When it runs out before the quest is done, the quest fails.
+    public DateTime? DueAt { get; private init; }
+    public bool HasTimer => DueAt is not null;
+
+    public bool IsFailed { get; private set; }
+    public DateTime? FailedAt { get; private set; }
+
+    // Still on the board: neither done nor failed.
+    public bool IsActive => !IsCompleted && !IsFailed;
+
+    public bool IsOverdue(DateTime now) => IsActive && DueAt is DateTime due && now > due;
 
     // How much gold this quest is worth, based on its size.
     public int GoldReward => Size switch
@@ -40,7 +52,7 @@ public class Quest
     // The extra gold for completing with a photo (Small 2, Medium 5, Big 10).
     public int ProofBonus => (int)Math.Round(GoldReward * ProofBonusRate, MidpointRounding.AwayFromZero);
 
-    public Quest(string title, QuestSize size, string? picture = null)
+    public Quest(string title, QuestSize size, string? picture = null, DateTime? dueAt = null)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -50,6 +62,7 @@ public class Quest
         Title = title.Trim();
         Size = size;
         Picture = Clean(picture);
+        DueAt = dueAt;
     }
 
     // NEW: adds, replaces or removes (null) the quest's picture.
@@ -68,6 +81,11 @@ public class Quest
             throw new InvalidOperationException("This quest is already completed.");
         }
 
+        if (IsFailed)
+        {
+            throw new InvalidOperationException("This quest has failed: its time ran out.");
+        }
+
         IsCompleted = true;
         CompletedAt = completedAt ?? DateTime.Now;
         ProofPhoto = Clean(proofPhoto);
@@ -79,9 +97,22 @@ public class Quest
         return GoldEarned;
     }
 
+    // NEW: the time ran out. The quest leaves the board and gives no gold.
+    public void Fail(DateTime when)
+    {
+        if (!IsActive)
+        {
+            throw new InvalidOperationException("Only an active quest can fail.");
+        }
+
+        IsFailed = true;
+        FailedAt = when;
+    }
+
     // Copy this quest into save data.
     public QuestSnapshot ToSnapshot() =>
-        new(Id, Title, Size, CreatedAt, IsCompleted, CompletedAt, GoldEarned, ProofPhoto, Picture);
+        new(Id, Title, Size, CreatedAt, IsCompleted, CompletedAt, GoldEarned, ProofPhoto, Picture,
+            DueAt, IsFailed, FailedAt);
 
     // Rebuild a quest from save data.
     public static Quest FromSnapshot(QuestSnapshot data)
@@ -89,13 +120,16 @@ public class Quest
         var quest = new Quest(data.Title, data.Size, data.Picture)
         {
             Id = data.Id,
-            CreatedAt = data.CreatedAt
+            CreatedAt = data.CreatedAt,
+            DueAt = data.DueAt
         };
 
         quest.IsCompleted = data.IsCompleted;
         quest.CompletedAt = data.CompletedAt;
         quest.GoldEarned = data.GoldEarned;
         quest.ProofPhoto = Clean(data.ProofPhoto);
+        quest.IsFailed = data.IsFailed && !data.IsCompleted;
+        quest.FailedAt = quest.IsFailed ? data.FailedAt : null;
         return quest;
     }
 

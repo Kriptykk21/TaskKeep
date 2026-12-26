@@ -195,11 +195,22 @@
     // The tile the ghost building stands on while placing.
     private GridPosition? ghostTile;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         if (!Game.HasTown)
         {
             Nav.NavigateTo("create");
+            return;
+        }
+
+        // Quests whose time ran out while the app was closed fail now.
+        var failed = Game.Town!.CheckDeadlines();
+        if (failed.Count > 0)
+        {
+            message = failed.Count == 1
+                ? $"⌛ Time's up! \"{failed[0].Title}\" has failed."
+                : $"⌛ Time's up! {failed.Count} quests have failed.";
+            await Game.SaveAsync();
         }
     }
 

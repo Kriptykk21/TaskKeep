@@ -1770,3 +1770,68 @@ input {
 .market-boosts {
     margin-top: 10px;
 }
+
+/* ---------- Quest timers ---------- */
+
+.notice-timer {
+    margin: 0;
+    padding: 2px 8px;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums; /* the digits don't jump around while counting down */
+    color: var(--wood);
+    background: var(--gold-light);
+    border-radius: 999px;
+}
+
+    .notice-timer.urgent {
+        color: var(--parchment);
+        background: var(--red);
+        animation: timer-pulse 1s ease-in-out infinite alternate;
+    }
+
+@keyframes timer-pulse {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0.6;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .notice-timer.urgent {
+        animation: none;
+    }
+}
+
+.notice.failed {
+    opacity: 0.65;
+}
+
+    .notice.failed .notice-title {
+        text-decoration: line-through;
+    }
+
+.stamp-failed {
+    color: #5a5a5a;
+    border-color: #5a5a5a;
+}
+
+.time-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 8px;
+}
+
+.deadline-input {
+    margin-bottom: 6px;
+}
+
+.time-warning {
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: var(--red);
+}

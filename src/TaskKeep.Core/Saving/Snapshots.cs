@@ -16,7 +16,10 @@ public record QuestSnapshot(
     DateTime? CompletedAt,
     int GoldEarned,
     string? ProofPhoto = null,    // Version 2. Old saves don't have it, so it defaults to null.
-    string? Picture = null);      // Version 5. The quest's own picture for its poster.
+    string? Picture = null,       // Version 5. The quest's own picture for its poster.
+    DateTime? DueAt = null,       // Version 11. Optional time limit…
+    bool IsFailed = false,        // …and whether it ran out.
+    DateTime? FailedAt = null);
 
 public record BuildingSnapshot(
     BuildingType Type,
@@ -81,5 +84,6 @@ public record TownSnapshot(
     // Version 8: forge upgrades (perks) from the Blacksmith.
     // Version 9: achievements and titles from the Castle.
     // Version 10: daily deals and boosts from the Market.
-    public const int CurrentVersion = 10;
+    // Version 11: quests can have a time limit and fail.
+    public const int CurrentVersion = 11;
 }
