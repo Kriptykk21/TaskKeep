@@ -75,13 +75,13 @@
 
     protected override void OnInitialized()
     {
-        // What he says: hello, the report lines, and the saying of the day.
+        // What he says: hello, the report lines, and a few last words (never the same twice in a row).
         lines.Add(new Line(Notes.Count == 0
             ? $"{AdvisorText.Greeting(Town)} {AdvisorText.AllCalm(Town)}"
             : $"{AdvisorText.Greeting(Town)} Here is your morning report."));
 
         lines.AddRange(Notes.Select(note => new Line(AdvisorText.Line(note), note.Topic)));
-        lines.Add(new Line($"And remember, as the old saying goes: “{AdvisorText.SayingFor(Town.Now)}”"));
+        lines.Add(new Line(AdvisorClosings.Pick(Town)));
 
         _ = TypeAsync();
     }

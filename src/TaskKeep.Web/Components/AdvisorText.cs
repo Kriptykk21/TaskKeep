@@ -2,7 +2,8 @@
 
 namespace TaskKeep.Web.Components;
 
-/// <summary>The words of the royal advisor: greetings, report lines, button labels and sayings.</summary>
+/// <summary>The words of the royal advisor: greetings, report lines and button labels.
+/// What he says at the end is in AdvisorClosings.</summary>
 public static class AdvisorText
 {
     public const string Name = "Aldric";
@@ -65,35 +66,4 @@ public static class AdvisorText
     };
 
     public static string AllCalm(Town town) => $"All is calm in {town.Name}. A fine day to get things done.";
-
-    // ---------- Saying of the day ----------
-
-    private static readonly string[] Sayings =
-    {
-        "A castle is built one stone at a time.",
-        "The longest road begins at the town gate.",
-        "A full granary sleeps soundly.",
-        "Small quests, done daily, make a great kingdom.",
-        "The blacksmith does not wait for the iron to cool.",
-        "Even the tallest tower casts its shadow from the ground.",
-        "A ruler who rests well rules well.",
-        "Plant today, and the harvest will remember you.",
-        "Many coins make a heavy purse, one at a time.",
-        "The river does not hurry, yet it reaches the sea.",
-        "A tidy hall welcomes good fortune.",
-        "Better a finished cottage than a dreamed palace.",
-        "The bell rings for those who listen.",
-        "Sharp axes clear the forest. Sharp minds clear the day.",
-        "No kingdom was ever won in bed.",
-        "A quest begun is half completed.",
-        "The wise steward counts twice and spends once.",
-        "Fair weather is for working, foul weather for planning.",
-        "The market rewards the early riser.",
-        "Rest is not idleness: even knights sharpen their swords.",
-        "A promise kept is stronger than a castle wall.",
-        "One good day is a gift. Two in a row is a habit."
-    };
-
-    // The same saying all day, a different one tomorrow.
-    public static string SayingFor(DateTime day) => Sayings[day.DayOfYear % Sayings.Length];
 }
