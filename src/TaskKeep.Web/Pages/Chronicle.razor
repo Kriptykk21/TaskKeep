@@ -13,12 +13,12 @@
         <header class="board-top">
             <a class="board-back" href="">← Town</a>
             <h1 class="board-sign">Chronicle</h1>
-            <span class="board-gold @(claimed ? "bump" : "")" @key="town.Gold">🪙 @town.Gold</span>
+            <span class="board-gold @(claimed ? "bump" : "")" @key="@($"gold-{town.Gold}")">🪙 @town.Gold</span>
         </header>
 
         @if (message is not null)
         {
-            <p class="board-toast" @key="Toast.Key">@message</p>
+            <p class="board-toast" @key="@($"toast-{Toast.Key}")">@message</p>
         }
 
         @* What the Castle allows *@

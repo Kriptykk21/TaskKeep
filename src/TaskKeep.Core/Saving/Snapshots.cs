@@ -89,7 +89,8 @@ public record TownSnapshot(
     MarketSnapshot? Market = null,             // Version 10. Market deals bought and boosts waiting.
     FocusSnapshot? Focus = null,               // Version 12. The running focus session, if any…
     int PomodorosCompleted = 0,                // …and lifetime focus numbers.
-    int FocusMinutesTotal = 0)
+    int FocusMinutesTotal = 0,
+    List<Achievement>? Announced = null)       // Version 13. Achievements already celebrated.
 {
     // Version 1: first release.
     // Version 2: added photo proof on quests.
@@ -103,5 +104,6 @@ public record TownSnapshot(
     // Version 10: daily deals and boosts from the Market.
     // Version 11: quests can have a time limit and fail.
     // Version 12: the Library and focus sessions (Pomodoro).
-    public const int CurrentVersion = 12;
+    // Version 13: remembers which achievements were already celebrated.
+    public const int CurrentVersion = 13;
 }

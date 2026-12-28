@@ -20,6 +20,7 @@ public class Town
     private readonly List<Habit> _habits = new();
     private readonly HashSet<Perk> _perks = new();
     private readonly HashSet<Achievement> _claimed = new();
+    private readonly HashSet<Achievement> _announced = new();
     private MarketState _market = new();
 
     // The clock. Real time in the app, a fake clock in tests.
@@ -378,6 +379,18 @@ public class Town
 
     public bool IsClaimed(Achievement achievement) => _claimed.Contains(achievement);
 
+    // Achievements that were reached but not celebrated yet. Each one is returned only once,
+    // so the app shows its celebration once, the moment it is reached.
+    public IReadOnlyList<Achievement> TakeNewAchievements()
+    {
+        var fresh = Enum.GetValues<Achievement>()
+            .Where(a => IsAchieved(a) && !_announced.Contains(a))
+            .ToList();
+
+        _announced.UnionWith(fresh);
+        return fresh;
+    }
+
     public bool CanClaim(Achievement achievement) =>
         IsAchieved(achievement) && !IsClaimed(achievement) && CastleLevel >= Achievements.Tier(achievement);
 
@@ -710,7 +723,8 @@ public class Town
         _market.ToSnapshot(),
         Focus?.ToSnapshot(),
         PomodorosCompleted,
-        FocusMinutesTotal);
+        FocusMinutesTotal,
+        _announced.ToList());
 
     // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
@@ -796,6 +810,23 @@ public class Town
                 if (town.CanPlaceAt(obstacle.Position))
                 {
                     town._obstacles.Add(obstacle);
+                }
+            }
+        }
+
+        // Achievements already celebrated. Saves from before version 13 never celebrated anything,
+        // so everything they have already reached counts as celebrated (no flood of old celebrations).
+        if (data.Version < 13)
+        {
+            town._announced.UnionWith(Enum.GetValues<Achievement>().Where(town.IsAchieved));
+        }
+        else
+        {
+            foreach (var achievement in data.Announced ?? new List<Achievement>())
+            {
+                if (Enum.IsDefined(achievement))
+                {
+                    town._announced.Add(achievement);
                 }
             }
         }

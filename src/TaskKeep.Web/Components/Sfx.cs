@@ -14,7 +14,14 @@ public enum Sound
     Error,
     Fail,
     Fanfare,
-    Chime
+    Chime,
+
+    // Celebrations
+    LevelUp,
+    Masterwork,
+    Streak,
+    Coins,
+    First
 }
 
 /// <summary>

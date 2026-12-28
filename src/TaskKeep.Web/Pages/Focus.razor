@@ -21,7 +21,7 @@
 
         @if (message is not null)
         {
-            <p class="board-toast" @key="Toast.Key">@message</p>
+            <p class="board-toast" @key="@($"toast-{Toast.Key}")">@message</p>
         }
 
         @if (town.LibraryLevel == 0)
@@ -122,12 +122,35 @@
             </div>
         }
     </section>
+
+    @* The "Focused" achievement is celebrated here *@
+    <CelebrationOverlay @ref="party" />
 }
 
 @code {
     // Where the session was started from: ?quest=… or ?habit=… in the address.
     [SupplyParameterFromQuery] public Guid? Quest { get; set; }
     [SupplyParameterFromQuery] public Guid? Habit { get; set; }
+
+    // ---------- Celebrations ----------
+    private CelebrationOverlay? party;
+
+    private async Task Celebrate(Celebration celebration)
+    {
+        if (party is not null)
+        {
+            await party.Show(celebration);
+        }
+    }
+
+    // Celebrates every achievement that was just reached (each one only once, ever).
+    private async Task CelebrateNewAchievements()
+    {
+        foreach (var achievement in Game.Town!.TakeNewAchievements())
+        {
+            await Celebrate(Celebration.AchievementReached(achievement));
+        }
+    }
 
     private FocusPreset chosenPreset = FocusPreset.Classic;
     private int customFocus = 25;
@@ -191,6 +214,7 @@
             : "☀️ Break's over. Ready for the next round?";
 
         await Chime();
+        await CelebrateNewAchievements();
         await Game.SaveAsync();
     }
 

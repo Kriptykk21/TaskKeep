@@ -22,14 +22,16 @@
                 @(muted ? "🔇" : "🔊")
             </button>
 
-            @* The key is the amount, so the counter is drawn new (and bumps) every time the gold changes. *@
-            <div class="hud-gold @(goldKey > 0 ? "bump" : "")" @key="town.Gold">🪙 @town.Gold</div>
+            @* The key is the amount, so the counter is drawn new (and bumps) every time the gold changes.
+               Keys are text with a name in front ("gold-", "float-", "toast-"): Blazor crashes if two
+               elements next to each other get the same key, and plain numbers could match by accident. *@
+            <div class="hud-gold @(goldKey > 0 ? "bump" : "")" @key="@($"gold-{town.Gold}")">🪙 @town.Gold</div>
         </div>
 
         @* "+15 🪙" floating up under the gold after earning or spending *@
         @if (goldChange != 0)
         {
-            <span class="gold-float @(goldChange < 0 ? "spent" : "")" @key="goldKey" aria-hidden="true">
+            <span class="gold-float @(goldChange < 0 ? "spent" : "")" @key="@($"float-{goldKey}")" aria-hidden="true">
                 @(goldChange > 0 ? "+" : "−")@Math.Abs(goldChange) 🪙
             </span>
         }
@@ -50,7 +52,7 @@
         }
         else if (message is not null && selected is null && selectedObstacle is null)
         {
-            <p class="toast" @key="Toast.Key">@message</p>
+            <p class="toast" @key="@($"toast-{Toast.Key}")">@message</p>
         }
 
         <TownScene Town="town"
@@ -203,6 +205,9 @@
             </div>
         }
 
+        @* Level-ups, achievements and first times *@
+        <CelebrationOverlay @ref="party" />
+
         @* The credit stays visible on the town screen too, small at the bottom *@
         <div class="credit-corner">
             <ArtCredit />
@@ -253,6 +258,14 @@
         if (firstRender)
         {
             muted = await Sfx.IsMutedAsync(JS);
+
+            // Achievements reached on another page (or before the update) are celebrated here.
+            if (Game.HasTown)
+            {
+                await CelebrateNewAchievements();
+                await Game.SaveAsync();
+            }
+
             StateHasChanged();
         }
     }
@@ -263,7 +276,8 @@
     }
 
     // Plays a sound, shows how the gold changed, and bounces a building. Call it after something worked.
-    private async Task Juice(Sound sound, int goldBefore, Guid? bounce = null)
+    // sound can be null when a celebration plays its own sound instead.
+    private async Task Juice(Sound? sound, int goldBefore, Guid? bounce = null)
     {
         int change = Game.Town!.Gold - goldBefore;
         if (change != 0)
@@ -278,10 +292,33 @@
             popKey++;
         }
 
-        await Sfx.PlayAsync(JS, sound);
+        if (sound is Sound effect)
+        {
+            await Sfx.PlayAsync(JS, effect);
+        }
     }
 
     private Task Oops() => Sfx.PlayAsync(JS, Sound.Error);
+
+    // ---------- Celebrations ----------
+    private CelebrationOverlay? party;
+
+    private async Task Celebrate(Celebration celebration)
+    {
+        if (party is not null)
+        {
+            await party.Show(celebration);
+        }
+    }
+
+    // Celebrates every achievement that was just reached (each one only once, ever).
+    private async Task CelebrateNewAchievements()
+    {
+        foreach (var achievement in Game.Town!.TakeNewAchievements())
+        {
+            await Celebrate(Celebration.AchievementReached(achievement));
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -353,6 +390,7 @@
         selectedObstacle = null;
         message = $"You cleared a {obstacle.Kind.ToString().ToLowerInvariant()}.";
         await Juice(Sound.Clear, goldBefore);
+        await CelebrateNewAchievements();
 
         await Game.SaveAsync();
     }
@@ -439,6 +477,7 @@
         int goldBefore = town.Gold;
         Guid? placed = null;
         Sound sound = Sound.Build;
+        BuildingType? built = null;
 
         try
         {
@@ -446,6 +485,7 @@
             {
                 placed = town.Build(type, position).Id;
                 message = $"You built a {type}!";
+                built = type;
             }
             else if (movingId is Guid id)
             {
@@ -466,6 +506,13 @@
         if (placed is Guid done)
         {
             await Juice(sound, goldBefore, done);
+
+            if (built is BuildingType newType && town.Buildings.Count == 1)
+            {
+                await Celebrate(Celebration.FirstBuilding(newType));
+            }
+
+            await CelebrateNewAchievements();
             await Game.SaveAsync();
         }
     }
@@ -492,6 +539,7 @@
         }
 
         await Juice(Sound.Coin, goldBefore);
+        await CelebrateNewAchievements();
 
         await Game.SaveAsync();
     }
@@ -523,6 +571,7 @@
         }
 
         await Juice(Sound.Upgrade, goldBefore);
+        await CelebrateNewAchievements();
 
         await Game.SaveAsync();
     }
@@ -549,6 +598,12 @@
 
         await Juice(Sound.Harvest, goldBefore, buildingId);
 
+        if (town.HarvestsCollected == 1)
+        {
+            await Celebrate(Celebration.FirstHarvest());
+        }
+
+        await CelebrateNewAchievements();
         await Game.SaveAsync();
     }
 
@@ -573,7 +628,11 @@
 
         var building = town.GetBuilding(buildingId);
         message = $"Your {building.Type} is now level {building.Level}!";
-        await Juice(Sound.Upgrade, goldBefore, buildingId);
+
+        // No upgrade sound here: the level-up celebration plays its own.
+        await Juice(null, goldBefore, buildingId);
+        await Celebrate(Celebration.LevelUp(building.Type, building.Level));
+        await CelebrateNewAchievements();
 
         await Game.SaveAsync();
     }

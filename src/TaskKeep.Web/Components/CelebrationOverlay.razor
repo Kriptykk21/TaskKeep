@@ -1,0 +1,137 @@
+﻿@using Microsoft.JSInterop
+@using System.Globalization
+@implements IDisposable
+@inject IJSRuntime JS
+@* Big moments: a banner, scroll or coin shower over the whole screen.
+   Pages call Show(...); several celebrations wait in a queue and play one after another.
+   Tap anywhere to skip to the next one. *@
+
+@if (current is { } party)
+{
+    <div class="celebration celebration-@party.Style.ToString().ToLowerInvariant()"
+         @key="@($"party-{shown}")" @onclick="Skip" role="status" aria-live="polite">
+
+        @* Confetti, or coins for a big quest. Each piece gets its own place, size and timing. *@
+        <div class="confetti" aria-hidden="true">
+            @for (int i = 0; i < PieceCount(party.Style); i++)
+            {
+                @if (party.Style == CelebrationStyle.Coins)
+                {
+                    <span class="coin-piece" style="@PieceStyle(i)">🪙</span>
+                }
+                else
+                {
+                    <span class="confetti-piece" style="@PieceStyle(i)"></span>
+                }
+            }
+        </div>
+
+        <div class="celebration-card">
+            <span class="celebration-icon" aria-hidden="true">@party.Icon</span>
+            <h2 class="celebration-title">@party.Title</h2>
+            <p class="celebration-subtitle">@party.Subtitle</p>
+            <span class="celebration-hint">Tap to continue</span>
+        </div>
+    </div>
+}
+
+@code {
+    // How long one celebration stays when you don't tap.
+    private static readonly TimeSpan Duration = TimeSpan.FromSeconds(3.5);
+
+    private readonly Queue<Celebration> waiting = new();
+    private Celebration? current;
+    private int shown;   // goes up for each celebration, so its animations always start fresh
+    private CancellationTokenSource? timer;
+
+    // Called by the pages. If something is already showing, this one waits its turn.
+    public async Task Show(Celebration celebration)
+    {
+        if (current is null)
+        {
+            await StartAsync(celebration);
+        }
+        else
+        {
+            waiting.Enqueue(celebration);
+        }
+    }
+
+    private async Task StartAsync(Celebration celebration)
+    {
+        current = celebration;
+        shown++;
+        StateHasChanged();
+
+        await Sfx.PlayAsync(JS, celebration.Sound);
+
+        timer?.Cancel();
+        timer?.Dispose();
+        timer = new CancellationTokenSource();
+        _ = NextAfterAsync(timer.Token);
+    }
+
+    private async Task NextAfterAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(Duration, token);
+            await InvokeAsync(Next);
+        }
+        catch (TaskCanceledException)
+        {
+            // Skipped by a tap, or the page closed.
+        }
+    }
+
+    private Task Skip()
+    {
+        timer?.Cancel();
+        return Next();
+    }
+
+    private async Task Next()
+    {
+        if (waiting.TryDequeue(out var next))
+        {
+            await StartAsync(next);
+        }
+        else
+        {
+            current = null;
+            StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        timer?.Cancel();
+        timer?.Dispose();
+    }
+
+    // ---------- The confetti ----------
+
+    private static int PieceCount(CelebrationStyle style) => style switch
+    {
+        CelebrationStyle.Masterwork => 48,
+        CelebrationStyle.Coins => 26,
+        CelebrationStyle.Scroll => 20,
+        _ => 30
+    };
+
+    private static readonly string[] Colors = { "#e8b43a", "#c0392b", "#f4e1b0", "#6b8f3a", "#8e5bb5", "#fff3c4" };
+
+    // A "random" look that is the same every time (worked out from the piece's number).
+    private string PieceStyle(int i)
+    {
+        int seed = (i * 7919 + shown * 104729) % 1000;
+        double left = (i * 37 + seed) % 100;
+        double delay = (seed % 60) / 100.0;           // 0 – 0.6 s
+        double duration = 1.8 + (seed % 120) / 100.0; // 1.8 – 3.0 s
+        double size = 7 + seed % 7;                   // 7 – 13 px
+        int spin = seed % 2 == 0 ? 1 : -1;
+
+        return string.Create(CultureInfo.InvariantCulture,
+            $"left: {left}%; --delay: {delay}s; --fall: {duration}s; --size: {size}px; --spin: {spin}; background: {Colors[i % Colors.Length]};");
+    }
+}

@@ -409,6 +409,53 @@
             horn(c, { note: N.D5, start: 0.62, length: 0.8, volume: 0.2 });
         },
 
+        // ---------- Celebrations ----------
+
+        // A building reached a new level: a quick lute flourish that lands on a bell.
+        levelup: (c) => {
+            [N.D4, N.A4, N.F4, N.C5, N.A4, N.D5].forEach((note, i) =>
+                pluck(c, { note, start: i * 0.07, length: 1.2, volume: 0.35 }));
+            bell(c, { freq: N.D5 * 2, start: 0.45, length: 1.6, volume: 0.14 });
+        },
+
+        // Level 5: drums, a horn call and a peal of bells.
+        masterwork: (c) => {
+            drum(c, { volume: 0.45 });
+            drum(c, { start: 0.15, volume: 0.35 });
+            horn(c, { note: N.D4, start: 0.1, length: 0.2 });
+            horn(c, { note: N.A4, start: 0.32, length: 0.2 });
+            horn(c, { note: N.D5, start: 0.54, length: 0.9, volume: 0.2 });
+            drum(c, { start: 0.54, volume: 0.5 });
+            [N.D5, N.F5, N.A5, N.D5].forEach((freq, i) =>
+                bell(c, { freq: freq * 2, start: 0.7 + i * 0.16, length: 1.5, volume: 0.1 }));
+        },
+
+        // A habit streak milestone: church bells ringing down the scale.
+        streak: (c) => {
+            [N.A5, N.F5, N.E5, N.D5].forEach((freq, i) =>
+                bell(c, { freq, start: i * 0.22, length: 1.8, volume: 0.16 }));
+        },
+
+        // A big quest: a whole shower of coins.
+        coins: (c) => {
+            for (let i = 0; i < 9; i++) {
+                bell(c, {
+                    freq: 2300 + Math.random() * 1400,
+                    start: i * 0.06 + Math.random() * 0.03,
+                    length: 0.35,
+                    volume: 0.07
+                });
+            }
+            pluck(c, { note: N.D5, start: 0.55, length: 1, volume: 0.25 });
+        },
+
+        // A first time (first building, quest, harvest): a gentle harp run and a bell.
+        first: (c) => {
+            [N.D4, N.E4, N.F4, N.A4, N.C5, N.D5].forEach((note, i) =>
+                pluck(c, { note, start: i * 0.06, length: 1, volume: 0.28, tone: 3500 }));
+            bell(c, { freq: N.A5, start: 0.4, length: 1.4, volume: 0.12 });
+        },
+
         // Three hand bells: the focus timer's bell.
         chime: (c) => {
             [N.A4, N.D5, N.E5].forEach((freq, i) =>

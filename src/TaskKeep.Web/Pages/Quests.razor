@@ -14,12 +14,12 @@
         <header class="board-top">
             <a class="board-back" href="">← Town</a>
             <h1 class="board-sign">Quest Board</h1>
-            <span class="board-gold @(goldKey > 0 ? "bump" : "")" @key="town.Gold">🪙 @town.Gold</span>
+            <span class="board-gold @(goldKey > 0 ? "bump" : "")" @key="@($"gold-{town.Gold}")">🪙 @town.Gold</span>
         </header>
 
         @if (goldChange > 0)
         {
-            <span class="gold-float" @key="goldKey" aria-hidden="true">+@goldChange 🪙</span>
+            <span class="gold-float" @key="@($"float-{goldKey}")" aria-hidden="true">+@goldChange 🪙</span>
         }
 
         @* Today's limits as little wooden tags: how many quests of each size still pay gold *@
@@ -32,7 +32,7 @@
 
         @if (rewardMessage is not null)
         {
-            <p class="board-toast @(rewardWasGold ? "" : "none")" @key="Toast.Key">@rewardMessage</p>
+            <p class="board-toast @(rewardWasGold ? "" : "none")" @key="@($"toast-{Toast.Key}")">@rewardMessage</p>
         }
 
         @if (saveError is not null)
@@ -105,6 +105,9 @@
             </div>
         }
     </section>
+
+    @* Big quests, first quests, streaks and achievements *@
+    <CelebrationOverlay @ref="party" />
 
     @* The "post a new quest" form, as a parchment sheet sliding up *@
     @if (formOpen)
@@ -217,6 +220,26 @@
         {
             goldChange = gold;
             goldKey++;
+        }
+    }
+
+    // ---------- Celebrations ----------
+    private CelebrationOverlay? party;
+
+    private async Task Celebrate(Celebration celebration)
+    {
+        if (party is not null)
+        {
+            await party.Show(celebration);
+        }
+    }
+
+    // Celebrates every achievement that was just reached (each one only once, ever).
+    private async Task CelebrateNewAchievements()
+    {
+        foreach (var achievement in Game.Town!.TakeNewAchievements())
+        {
+            await Celebrate(Celebration.AchievementReached(achievement));
         }
     }
 
@@ -446,7 +469,23 @@
 
         rewardWasGold = gold > 0;
         ShowGold(gold);
-        await Sfx.PlayAsync(JS, gold > 0 ? Sound.Coin : Sound.Tap);
+
+        // A Big quest with gold gets a coin shower (with its own sound) instead of the normal coin.
+        if (gold > 0 && quest.Size == QuestSize.Big)
+        {
+            await Celebrate(Celebration.BigQuest(quest.Title, gold));
+        }
+        else
+        {
+            await Sfx.PlayAsync(JS, gold > 0 ? Sound.Coin : Sound.Tap);
+        }
+
+        if (Game.Town!.CompletedQuests.Count() == 1)
+        {
+            await Celebrate(Celebration.FirstQuest());
+        }
+
+        await CelebrateNewAchievements();
 
         if (gold == 0)
         {
@@ -480,6 +519,13 @@
         rewardWasGold = gold > 0;
         ShowGold(gold);
         await Sfx.PlayAsync(JS, gold > 0 ? Sound.Coin : Sound.Tap);
+
+        if (Celebration.IsStreakMilestone(streak))
+        {
+            await Celebrate(Celebration.Streak(habit.Title, streak));
+        }
+
+        await CelebrateNewAchievements();
 
         string streakText = streak > 1 ? $" 🔥 {streak} days in a row!" : "";
         rewardMessage = gold > 0
