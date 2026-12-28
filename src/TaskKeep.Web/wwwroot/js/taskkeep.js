@@ -158,6 +158,7 @@
 
     // ---------- Sounds ----------
     // Every sound is made in code with the Web Audio API, so there are no sound files to load or licence.
+    // They imitate medieval instruments: lute, bells, drum, horn, and wood and metal.
     // Phones only allow sound after the player has tapped something; the first sound after a tap
     // "wakes up" the audio, and after that it keeps working.
     const MUTE_KEY = 'taskkeep-muted';
@@ -183,20 +184,81 @@
         return audio;
     }
 
-    // One note: a frequency (optionally sliding to another), with a quick fade in and out.
-    function tone(ctx, { freq, start = 0, length = 0.15, type = 'sine', volume = 0.3, slideTo = null }) {
+    // ---------- The instruments ----------
+    // Medieval sounds are built from four "instruments": a plucked lute string, bells,
+    // wood and metal knocks, and a horn. All of them are made in code.
+
+    // Note names → frequencies (D Dorian, a very medieval-sounding scale).
+    const N = {
+        D3: 146.83, A3: 220.00, C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00,
+        A4: 440.00, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, A5: 880.00
+    };
+
+    // A plucked string (the "Karplus-Strong" trick): a short burst of noise goes round a tiny loop,
+    // getting softer each time. That loop rings like a lute or harp string.
+    // The finished notes are kept, so each note is only worked out once.
+    const pluckCache = new Map();
+
+    function pluckBuffer(ctx, freq, length) {
+        const key = `${freq}-${length}`;
+        if (pluckCache.has(key)) return pluckCache.get(key);
+
+        const rate = ctx.sampleRate;
+        const buffer = ctx.createBuffer(1, Math.ceil(rate * length), rate);
+        const out = buffer.getChannelData(0);
+        const period = Math.max(2, Math.round(rate / freq));
+        const loop = new Float32Array(period);
+
+        // The pluck: soft noise (smoothed a little, so it sounds like gut, not steel).
+        let last = 0;
+        for (let i = 0; i < period; i++) {
+            last = last * 0.5 + (Math.random() * 2 - 1) * 0.5;
+            loop[i] = last;
+        }
+
+        // Each round the string loses a little energy and brightness.
+        let index = 0;
+        for (let i = 0; i < out.length; i++) {
+            const next = (index + 1) % period;
+            out[i] = loop[index];
+            loop[index] = 0.996 * 0.5 * (loop[index] + loop[next]);
+            index = next;
+        }
+
+        pluckCache.set(key, buffer);
+        return buffer;
+    }
+
+    function pluck(ctx, { note, start = 0, length = 1.2, volume = 0.5, tone = 2800 }) {
         const at = ctx.currentTime + start;
-        const osc = ctx.createOscillator();
+        const source = ctx.createBufferSource();
+        const warm = ctx.createBiquadFilter();
         const gain = ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, at);
-        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, at + length);
-        gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(volume, at + 0.01);
+        source.buffer = pluckBuffer(ctx, note, length);
+        warm.type = 'lowpass';
+        warm.frequency.value = tone;          // lower = darker, softer string
+        gain.gain.setValueAtTime(volume, at);
         gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-        osc.connect(gain).connect(master);
-        osc.start(at);
-        osc.stop(at + length + 0.05);
+        source.connect(warm).connect(gain).connect(master);
+        source.start(at);
+    }
+
+    // A bell: real bells ring at several pitches at once that don't fit a normal scale.
+    // These ratios give a church-bell or hand-bell sound.
+    function bell(ctx, { freq, start = 0, length = 1.5, volume = 0.25 }) {
+        const at = ctx.currentTime + start;
+        [[1, 1], [2.0, 0.6], [2.76, 0.4], [5.4, 0.25], [8.93, 0.12]].forEach(([ratio, level]) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.frequency.value = freq * ratio;
+            gain.gain.setValueAtTime(0.0001, at);
+            gain.gain.exponentialRampToValueAtTime(volume * level, at + 0.005);
+            // Higher partials fade faster, like a real bell.
+            gain.gain.exponentialRampToValueAtTime(0.0001, at + length / ratio ** 0.5);
+            osc.connect(gain).connect(master);
+            osc.start(at);
+            osc.stop(at + length + 0.05);
+        });
     }
 
     // A short burst of noise through a filter: rustling, chopping, dust.
@@ -218,58 +280,139 @@
         source.start(at);
     }
 
+    // A knock on wood: a very short, falling note plus a click.
+    function knock(ctx, { start = 0, freq = 320, volume = 0.4 }) {
+        const at = ctx.currentTime + start;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, at);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.55, at + 0.08);
+        gain.gain.setValueAtTime(volume, at);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.1);
+        osc.connect(gain).connect(master);
+        osc.start(at);
+        osc.stop(at + 0.12);
+        noise(ctx, { start, length: 0.03, filter: 'bandpass', freq: 2200, volume: volume * 0.5 });
+    }
+
+    // A low drum (a medieval tabor): a deep note that drops in pitch.
+    function drum(ctx, { start = 0, volume = 0.5 }) {
+        const at = ctx.currentTime + start;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.setValueAtTime(120, at);
+        osc.frequency.exponentialRampToValueAtTime(55, at + 0.25);
+        gain.gain.setValueAtTime(volume, at);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.35);
+        osc.connect(gain).connect(master);
+        osc.start(at);
+        osc.stop(at + 0.4);
+        noise(ctx, { start, length: 0.08, freq: 900, volume: volume * 0.4 });
+    }
+
+    // A horn: a buzzy note through a filter that opens as it is blown, with a little wobble.
+    function horn(ctx, { note, start = 0, length = 0.4, volume = 0.18 }) {
+        const at = ctx.currentTime + start;
+        const osc = ctx.createOscillator();
+        const wobble = ctx.createOscillator();
+        const wobbleDepth = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.value = note;
+        wobble.frequency.value = 5;           // vibrato speed
+        wobbleDepth.gain.value = note * 0.006; // vibrato depth
+        wobble.connect(wobbleDepth).connect(osc.frequency);
+
+        filter.type = 'lowpass';
+        filter.Q.value = 2;
+        filter.frequency.setValueAtTime(note * 1.5, at);
+        filter.frequency.linearRampToValueAtTime(note * 4, at + 0.08);
+        filter.frequency.linearRampToValueAtTime(note * 2.5, at + length);
+
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(volume, at + 0.05);
+        gain.gain.setValueAtTime(volume, at + length - 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+
+        osc.connect(filter).connect(gain).connect(master);
+        osc.start(at);
+        wobble.start(at);
+        osc.stop(at + length + 0.05);
+        wobble.stop(at + length + 0.05);
+    }
+
     // The sound effects, by name. The names match the Sound enum in Sfx.cs.
     const sounds = {
-        tap: (c) => tone(c, { freq: 620, length: 0.06, type: 'triangle', volume: 0.15 }),
+        // A soft, high lute note.
+        tap: (c) => pluck(c, { note: N.D5, length: 0.35, volume: 0.25, tone: 2200 }),
 
+        // Two coins clinking together.
         coin: (c) => {
-            tone(c, { freq: 988, length: 0.08, type: 'square', volume: 0.12 });
-            tone(c, { freq: 1319, start: 0.07, length: 0.3, type: 'square', volume: 0.12 });
+            bell(c, { freq: 2637, length: 0.35, volume: 0.12 });
+            bell(c, { freq: 3136, start: 0.09, length: 0.5, volume: 0.1 });
         },
 
+        // A hammer on wood: a drum thump for the foundation, then two carpenter's knocks.
         build: (c) => {
-            noise(c, { length: 0.25, freq: 600, volume: 0.35 });                     // dust
-            tone(c, { freq: 180, length: 0.18, slideTo: 70, volume: 0.4 });           // thump
-            tone(c, { freq: 420, start: 0.16, length: 0.06, type: 'triangle', volume: 0.2 }); // knock
-            tone(c, { freq: 420, start: 0.28, length: 0.06, type: 'triangle', volume: 0.2 }); // knock
+            drum(c, { volume: 0.5 });
+            noise(c, { length: 0.3, freq: 500, volume: 0.25 });   // dust
+            knock(c, { start: 0.18, freq: 340 });
+            knock(c, { start: 0.34, freq: 300 });
         },
 
+        // A rising lute run.
         upgrade: (c) => {
-            [523, 659, 784, 1047].forEach((freq, i) =>
-                tone(c, { freq, start: i * 0.08, length: 0.22, type: 'triangle', volume: 0.22 }));
+            [N.D4, N.F4, N.A4, N.C5, N.D5].forEach((note, i) =>
+                pluck(c, { note, start: i * 0.09, length: 1.4, volume: 0.4 }));
         },
 
+        // Rustling sheaves, two lute notes and a coin.
         harvest: (c) => {
-            noise(c, { length: 0.18, filter: 'bandpass', freq: 3000, volume: 0.2 });  // rustle
-            tone(c, { freq: 988, start: 0.1, length: 0.08, type: 'square', volume: 0.1 });
-            tone(c, { freq: 1319, start: 0.17, length: 0.3, type: 'square', volume: 0.1 });
+            noise(c, { length: 0.25, filter: 'bandpass', freq: 3200, volume: 0.18 });
+            pluck(c, { note: N.A4, start: 0.08, length: 0.9, volume: 0.35 });
+            pluck(c, { note: N.D5, start: 0.18, length: 1.1, volume: 0.35 });
+            bell(c, { freq: 2637, start: 0.3, length: 0.4, volume: 0.08 });
         },
 
+        // Two axe chops, then the tree falling into the leaves.
         clear: (c) => {
-            noise(c, { length: 0.12, filter: 'highpass', freq: 1500, volume: 0.3 });  // chop
-            noise(c, { start: 0.12, length: 0.3, freq: 500, volume: 0.25 });          // falling
+            knock(c, { freq: 260, volume: 0.45 });
+            noise(c, { length: 0.06, filter: 'highpass', freq: 2500, volume: 0.3 });
+            knock(c, { start: 0.2, freq: 240, volume: 0.45 });
+            noise(c, { start: 0.2, length: 0.06, filter: 'highpass', freq: 2500, volume: 0.3 });
+            noise(c, { start: 0.38, length: 0.45, freq: 700, volume: 0.25 });
         },
 
+        // A muted, low lute "uh-uh".
         error: (c) => {
-            tone(c, { freq: 220, length: 0.12, type: 'triangle', volume: 0.2 });
-            tone(c, { freq: 196, start: 0.1, length: 0.16, type: 'triangle', volume: 0.2 });
+            pluck(c, { note: N.A3, length: 0.3, volume: 0.35, tone: 1200 });
+            pluck(c, { note: N.G4 / 2, start: 0.12, length: 0.4, volume: 0.35, tone: 1200 });
         },
 
+        // A slow, sad bell toll.
         fail: (c) => {
-            tone(c, { freq: 392, length: 0.25, type: 'sawtooth', volume: 0.08, slideTo: 330 });
-            tone(c, { freq: 330, start: 0.22, length: 0.5, type: 'sawtooth', volume: 0.08, slideTo: 196 });
+            bell(c, { freq: N.D3, length: 2.2, volume: 0.22 });
+            pluck(c, { note: N.F4, start: 0.1, length: 1.2, volume: 0.2, tone: 1500 });
+            pluck(c, { note: N.D4, start: 0.45, length: 1.5, volume: 0.2, tone: 1500 });
         },
 
+        // A herald's horn with a drum: "ta-ta-taaa!"
         fanfare: (c) => {
-            [523, 659, 784].forEach((freq, i) =>
-                tone(c, { freq, start: i * 0.12, length: 0.14, type: 'square', volume: 0.1 }));
-            tone(c, { freq: 1047, start: 0.36, length: 0.6, type: 'square', volume: 0.12 });
+            drum(c, { volume: 0.4 });
+            horn(c, { note: N.D4, length: 0.18 });
+            horn(c, { note: N.D4, start: 0.2, length: 0.18 });
+            horn(c, { note: N.A4, start: 0.4, length: 0.22 });
+            drum(c, { start: 0.62, volume: 0.45 });
+            horn(c, { note: N.D5, start: 0.62, length: 0.8, volume: 0.2 });
         },
 
-        // Three soft rising notes: the focus timer's bell.
+        // Three hand bells: the focus timer's bell.
         chime: (c) => {
-            [660, 880, 990].forEach((freq, i) =>
-                tone(c, { freq, start: i * 0.22, length: 0.7, volume: 0.25 }));
+            [N.A4, N.D5, N.E5].forEach((freq, i) =>
+                bell(c, { freq: freq * 2, start: i * 0.3, length: 1.8, volume: 0.15 }));
         }
     };
 
