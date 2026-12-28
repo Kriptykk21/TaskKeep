@@ -17,9 +17,7 @@
             <button type="button" class="hud-settings" aria-label="Kingdom settings" @onclick="OpenSettings">⚙</button>
             <div class="hud-title">@town.FullTitle</div>
             <button type="button" class="hud-settings hud-sound" aria-label="@(muted ? "Turn sound on" : "Turn sound off")"
-                    @onclick="ToggleMute">
-                @(muted ? "🔇" : "🔊")
-            </button>
+                    @onclick="ToggleMute">@(muted ? "🔇" : "🔊")</button>
 
             @* The key is the amount, so the counter is drawn new (and bumps) every time the gold changes. *@
             <div class="hud-gold @(goldKey > 0 ? "bump" : "")" @key="town.Gold">🪙 @town.Gold</div>
@@ -40,9 +38,7 @@
                 <span>@PlacementText(town)</span>
                 <div class="placement-actions">
                     <button type="button" class="place-confirm" disabled="@(!CanConfirm(town))"
-                            @onclick="ConfirmPlacement">
-                        Place ✓
-                    </button>
+                            @onclick="ConfirmPlacement">Place ✓</button>
                     <button type="button" @onclick="CancelPlacing">Cancel</button>
                 </div>
             </div>
@@ -72,7 +68,7 @@
             <BuildingSheet Building="selected"
                            Gold="town.Gold"
                            CanUpgrade="town.CanUpgrade(selected.Id)"
-                           Message="message"
+                           Message="@message"
                            OnUpgrade="b => Upgrade(b.Id)"
                            OnMove="StartMove"
                            HarvestReady="town.IsHarvestReady(selected.Id)"
@@ -134,7 +130,7 @@
             <ObstacleSheet Obstacle="selectedObstacle"
                            CanClear="town.CanClear(selectedObstacle.Id)"
                            ClearCost="town.ClearCostOf(selectedObstacle)"
-                           Message="message"
+                           Message="@message"
                            OnClear="o => ClearObstacle(o.Id)"
                            OnClose="CloseSheet" />
         }
