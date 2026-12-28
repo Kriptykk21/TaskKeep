@@ -90,7 +90,8 @@ public record TownSnapshot(
     FocusSnapshot? Focus = null,               // Version 12. The running focus session, if any…
     int PomodorosCompleted = 0,                // …and lifetime focus numbers.
     int FocusMinutesTotal = 0,
-    List<Achievement>? Announced = null)       // Version 13. Achievements already celebrated.
+    List<Achievement>? Announced = null,       // Version 13. Achievements already celebrated.
+    DateTime? LastGreeting = null)             // Version 14. The day the advisor last said good morning.
 {
     // Version 1: first release.
     // Version 2: added photo proof on quests.
@@ -105,5 +106,6 @@ public record TownSnapshot(
     // Version 11: quests can have a time limit and fail.
     // Version 12: the Library and focus sessions (Pomodoro).
     // Version 13: remembers which achievements were already celebrated.
-    public const int CurrentVersion = 13;
+    // Version 14: the advisor's morning greeting (once a day).
+    public const int CurrentVersion = 14;
 }

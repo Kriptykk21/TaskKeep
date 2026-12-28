@@ -200,9 +200,16 @@
                 </div>
 
                 <button type="button" class="secondary-btn" @onclick="OpenChronicle">📖 Chronicle</button>
+                <button type="button" class="secondary-btn" @onclick="TalkToAdvisor">@AdvisorText.Icon Talk to @AdvisorText.Name</button>
 
                 <ArtCredit />
             </div>
+        }
+
+        @* The advisor's morning greeting (once a day, or from ⚙) *@
+        @if (greetingNotes is not null)
+        {
+            <AdvisorGreeting Town="town" Notes="greetingNotes" OnAction="AdvisorAction" OnClose="CloseGreeting" />
         }
 
         @* Level-ups, achievements and first times *@
@@ -259,9 +266,16 @@
         {
             muted = await Sfx.IsMutedAsync(JS);
 
-            // Achievements reached on another page (or before the update) are celebrated here.
             if (Game.HasTown)
             {
+                // The first visit of the day: the advisor says good morning.
+                if (Game.Town!.NeedsGreeting)
+                {
+                    Game.Town.MarkGreeted();
+                    await OpenGreeting();
+                }
+
+                // Achievements reached on another page (or before the update) are celebrated here.
                 await CelebrateNewAchievements();
                 await Game.SaveAsync();
             }
@@ -299,6 +313,72 @@
     }
 
     private Task Oops() => Sfx.PlayAsync(JS, Sound.Error);
+
+    // ---------- The advisor ----------
+
+    // The report shown in the greeting, or null when the greeting is closed.
+    private IReadOnlyList<AdvisorNote>? greetingNotes;
+
+    private async Task OpenGreeting()
+    {
+        CloseSheet();
+        buildMenuOpen = false;
+        greetingNotes = Advisor.Report(Game.Town!);
+        await Sfx.PlayAsync(JS, Sound.Greet);
+    }
+
+    // The "Talk to Aldric" button in ⚙.
+    private async Task TalkToAdvisor()
+    {
+        CloseSettings();
+        await OpenGreeting();
+    }
+
+    private void CloseGreeting()
+    {
+        greetingNotes = null;
+    }
+
+    // A button next to one of the advisor's lines.
+    private async Task AdvisorAction(AdvisorTopic topic)
+    {
+        var town = Game.Town!;
+        CloseGreeting();
+
+        switch (topic)
+        {
+            case AdvisorTopic.HarvestReady:
+                // Collect every ready harvest at once.
+                foreach (var farm in town.ReadyHarvests.ToList())
+                {
+                    await Harvest(farm.Id);
+                }
+                break;
+
+            case AdvisorTopic.AchievementsToClaim:
+                OpenChronicle();
+                break;
+
+            case AdvisorTopic.FocusWaiting:
+                Nav.NavigateTo("focus");
+                break;
+
+            case AdvisorTopic.MarketDeals:
+                if (town.Buildings.FirstOrDefault(b => b.Type == BuildingType.Market) is Building market)
+                {
+                    await SelectBuilding(market);
+                }
+                break;
+
+            case AdvisorTopic.NoBuildings:
+                OpenBuildMenu();
+                break;
+
+            default:   // deadlines, streaks and the empty board: to the quest board
+                Nav.NavigateTo("quests");
+                break;
+        }
+    }
 
     // ---------- Celebrations ----------
     private CelebrationOverlay? party;

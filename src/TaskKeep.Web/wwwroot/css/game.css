@@ -2542,3 +2542,228 @@ input {
         display: none;
     }
 }
+/* ---------- The advisor: Aldric appears like an RTS advisor ---------- */
+
+/* A light dim, so the town stays visible behind him */
+.advisor-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: linear-gradient(to top, rgba(20, 12, 6, 0.6), rgba(20, 12, 6, 0.15) 55%);
+    animation: sheet-fade 0.2s ease-out;
+}
+
+/* The portrait and the speech box, side by side at the bottom of the screen */
+.advisor {
+    position: fixed;
+    left: 50%;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 1001;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    width: min(96vw, 600px);
+    transform: translateX(-50%);
+}
+
+/* The portrait frame slides in from the left… */
+.advisor-portrait {
+    position: relative;
+    flex: 0 0 auto;
+    padding: 5px;
+    background: linear-gradient(145deg, #e6b85c, #8a5a12);
+    border-radius: 8px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+    animation: portrait-in 0.45s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+@keyframes portrait-in {
+    from {
+        opacity: 0;
+        transform: translateX(-80px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* The pixel-art wizard: a strip of 3 pictures (normal, mouth open, eyes closed) */
+.wizard {
+    width: clamp(124px, 34vw, 184px);
+    aspect-ratio: 1;
+    /* The wizard: the picture has its own forest background */
+    background-color: #2e2350;
+    background-image: url("../images/advisor/advisor-wizard.png?v=4"), radial-gradient(circle at 60% 45%, #6a4fa8, #2a1f4a 75%);
+    background-size: 300% 100%, 100% 100%;
+    background-position: 0% 0, 0 0;
+    background-repeat: no-repeat;
+    border: 2px solid #2a1b12;
+    border-radius: 4px;
+    animation: wizard-blink 4s steps(1) infinite;
+}
+
+    /* While he talks, the mouth opens and closes */
+    .wizard.talking {
+        animation: wizard-talk 0.24s steps(1) infinite;
+    }
+
+@keyframes wizard-talk {
+    0% {
+        background-position: 0% 0, 0 0;
+    }
+
+    50% {
+        background-position: 50% 0, 0 0;
+    }
+}
+
+/* Now and then he blinks */
+@keyframes wizard-blink {
+    0% {
+        background-position: 0% 0, 0 0;
+    }
+
+    94% {
+        background-position: 100% 0, 0 0;
+    }
+
+    97% {
+        background-position: 0% 0, 0 0;
+    }
+}
+
+.advisor-nameplate {
+    position: absolute;
+    left: 50%;
+    bottom: -10px;
+    padding: 1px 10px;
+    font-family: Cinzel, Georgia, serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--parchment);
+    background: var(--red);
+    border: 2px solid #e6b85c;
+    border-radius: 999px;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+/* …and the speech box pops up next to it */
+.advisor-speech {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 110px;
+    padding: 12px 14px 10px;
+    color: var(--ink);
+    background: var(--parchment);
+    border: 3px solid var(--gold);
+    border-radius: 12px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+    animation: speech-in 0.35s ease-out 0.15s backwards;
+}
+
+    /* The little tail pointing at Aldric */
+    .advisor-speech::before {
+        content: "";
+        position: absolute;
+        left: -11px;
+        bottom: 26px;
+        border: 8px solid transparent;
+        border-right: 11px solid var(--gold);
+        border-left: 0;
+    }
+
+@keyframes speech-in {
+    from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.advisor-text {
+    margin: 0 0 8px;
+    font-size: 15px;
+    line-height: 1.45;
+}
+
+/* The not-yet-typed part keeps its space, so the box doesn't jump while typing */
+.advisor-rest {
+    visibility: hidden;
+}
+
+.advisor-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.advisor-action,
+.advisor-next {
+    min-height: 34px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.08s ease-out;
+}
+
+.advisor-action {
+    color: var(--parchment);
+    background: var(--red);
+}
+
+.advisor-next {
+    color: var(--wood);
+    background: var(--gold-light);
+}
+
+    .advisor-action:active,
+    .advisor-next:active {
+        transform: scale(0.95);
+    }
+
+.advisor-count {
+    margin-left: 4px;
+    font-weight: 400;
+    opacity: 0.7;
+}
+
+.advisor-skip {
+    order: -1;
+    margin-right: auto;
+    padding: 0;
+    font: inherit;
+    font-size: 12px;
+    color: var(--ink-soft);
+    background: none;
+    border: none;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* Celebrations must show above panels and the advisor (their z-index is 1000–1001) */
+.celebration {
+    z-index: 2000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .advisor-portrait,
+    .advisor-speech,
+    .wizard,
+    .wizard.talking {
+        animation: none;
+    }
+}

@@ -456,6 +456,36 @@
             bell(c, { freq: N.A5, start: 0.4, length: 1.4, volume: 0.12 });
         },
 
+        // The advisor's greeting: a friendly "da-da-dum" on the lute and a soft bell.
+        greet: (c) => {
+            pluck(c, { note: N.A4, length: 0.8, volume: 0.32 });
+            pluck(c, { note: N.D5, start: 0.14, length: 0.8, volume: 0.32 });
+            pluck(c, { note: N.F5, start: 0.28, length: 1.4, volume: 0.32 });
+            bell(c, { freq: N.D5 * 2, start: 0.3, length: 1.2, volume: 0.08 });
+        },
+
+        // The advisor "talking": a short, low, wobbly voice sound with a random pitch,
+        // so his words sound like an old man mumbling (no real speech).
+        babble: (c) => {
+            const at = c.currentTime;
+            const voice = c.createOscillator();
+            const mouth = c.createBiquadFilter();
+            const gain = c.createGain();
+            const pitch = 130 + Math.random() * 70;
+            voice.type = 'triangle';
+            voice.frequency.setValueAtTime(pitch, at);
+            voice.frequency.exponentialRampToValueAtTime(pitch * (0.85 + Math.random() * 0.3), at + 0.07);
+            mouth.type = 'bandpass';
+            mouth.frequency.value = 700 + Math.random() * 500;   // the "vowel"
+            mouth.Q.value = 3;
+            gain.gain.setValueAtTime(0.0001, at);
+            gain.gain.exponentialRampToValueAtTime(0.5, at + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.08);
+            voice.connect(mouth).connect(gain).connect(master);
+            voice.start(at);
+            voice.stop(at + 0.1);
+        },
+
         // Three hand bells: the focus timer's bell.
         chime: (c) => {
             [N.A4, N.D5, N.E5].forEach((freq, i) =>

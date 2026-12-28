@@ -1,0 +1,174 @@
+﻿@using TaskKeep.Core.Kingdom
+@using Microsoft.JSInterop
+@implements IDisposable
+@inject IJSRuntime JS
+@* Aldric, the royal steward, appears in the corner like an advisor in an RTS game and talks you
+   through the morning report, one line at a time. Tap the speech box to skip the typing or go on. *@
+
+<div class="advisor-backdrop" @onclick="Advance"></div>
+
+<div class="advisor" role="dialog" aria-label="Morning report from @AdvisorText.Name">
+    @* The portrait: a pixel-art wizard who blinks, and moves his mouth while he talks *@
+    <div class="advisor-portrait">
+        <div class="wizard @(typing ? "talking" : "")" role="img" aria-label="@AdvisorText.Name, an old wizard"></div>
+        <span class="advisor-nameplate">@AdvisorText.Name</span>
+    </div>
+
+    <div class="advisor-speech" @onclick="Advance">
+        <p class="advisor-text" aria-live="polite">
+            @CurrentText.Substring(0, shownLetters)<span class="advisor-rest">@CurrentText.Substring(shownLetters)</span>
+        </p>
+
+        <div class="advisor-buttons">
+            @if (!typing && Current.Topic is AdvisorTopic topic && AdvisorText.Button(topic) is string label)
+            {
+                <button type="button" class="advisor-action" @onclick="() => Act(topic)" @onclick:stopPropagation>
+                    @label
+                </button>
+            }
+
+            @if (!typing)
+            {
+                @if (IsLastLine)
+                {
+                    <button type="button" class="advisor-next" @onclick="Close" @onclick:stopPropagation>
+                        Thank you, @AdvisorText.Name
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="advisor-next" @onclick="Next" @onclick:stopPropagation>
+                        Next ▸ <span class="advisor-count">@(line + 1)/@lines.Count</span>
+                    </button>
+                }
+            }
+
+            <button type="button" class="advisor-skip" @onclick="Close" @onclick:stopPropagation>Skip</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Town Town { get; set; } = default!;
+
+    // The report (from Advisor.Report), worked out once when the greeting opens.
+    [Parameter, EditorRequired] public IReadOnlyList<AdvisorNote> Notes { get; set; } = Array.Empty<AdvisorNote>();
+
+    // A line's button was tapped (Collect, To the board, …). The page decides what happens.
+    [Parameter] public EventCallback<AdvisorTopic> OnAction { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    // One thing Aldric says, and the button that goes with it (if any).
+    private record Line(string Text, AdvisorTopic? Topic = null);
+
+    private List<Line> lines = new();
+    private int line;             // which line he is saying
+    private int shownLetters;     // how much of it is typed so far
+    private bool typing;
+    private bool closed;
+    private PeriodicTimer? typer;
+
+    private Line Current => lines[line];
+    private string CurrentText => Current.Text;
+    private bool IsLastLine => line == lines.Count - 1;
+
+    protected override void OnInitialized()
+    {
+        // What he says: hello, the report lines, and the saying of the day.
+        lines.Add(new Line(Notes.Count == 0
+            ? $"{AdvisorText.Greeting(Town)} {AdvisorText.AllCalm(Town)}"
+            : $"{AdvisorText.Greeting(Town)} Here is your morning report."));
+
+        lines.AddRange(Notes.Select(note => new Line(AdvisorText.Line(note), note.Topic)));
+        lines.Add(new Line($"And remember, as the old saying goes: “{AdvisorText.SayingFor(Town.Now)}”"));
+
+        _ = TypeAsync();
+    }
+
+    // ---------- Typing, letter by letter ----------
+
+    private async Task TypeAsync()
+    {
+        typer?.Dispose();
+        typer = new PeriodicTimer(TimeSpan.FromMilliseconds(28));
+        typing = true;
+        shownLetters = 0;
+        int lineAtStart = line;
+
+        try
+        {
+            while (shownLetters < CurrentText.Length && await typer.WaitForNextTickAsync())
+            {
+                if (line != lineAtStart || !typing)
+                {
+                    return;   // skipped or moved on
+                }
+
+                shownLetters++;
+
+                // A little "voice" every few letters, like RTS and RPG characters mumbling.
+                if (shownLetters % 3 == 0 && char.IsLetter(CurrentText[shownLetters - 1]))
+                {
+                    _ = Sfx.PlayAsync(JS, Sound.Babble);
+                }
+
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            return;   // closed while typing
+        }
+
+        if (line == lineAtStart && !closed)
+        {
+            typing = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    // Tap: first finish the line, then go to the next one.
+    private async Task Advance()
+    {
+        if (typing)
+        {
+            typing = false;
+            shownLetters = CurrentText.Length;
+        }
+        else if (!IsLastLine)
+        {
+            await Next();
+        }
+    }
+
+    private Task Next()
+    {
+        if (!IsLastLine)
+        {
+            line++;
+            _ = TypeAsync();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task Act(AdvisorTopic topic)
+    {
+        Dispose();
+        await OnAction.InvokeAsync(topic);
+    }
+
+    private async Task Close()
+    {
+        Dispose();
+        await OnClose.InvokeAsync();
+    }
+
+    public void Dispose()
+    {
+        closed = true;
+        typer?.Dispose();
+        typer = null;
+    }
+}

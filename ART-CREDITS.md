@@ -26,6 +26,10 @@ The licence allows changes as long as they are credited and documented. These ar
 
 The pond (`tile-water.webp`) and the big lake (`nature/lake.webp`) are not from the pack: they were drawn for TaskKeep in a matching style.
 
+## Advisor portrait
+
+Aldric, the royal steward (`src/TaskKeep.Web/wwwroot/images/advisor/advisor-wizard.png`), is original pixel art drawn for TaskKeep. It is not from any asset pack, so it is included in this repository. The file holds three frames side by side: normal, mouth open (talking) and eyes closed (blinking).
+
 ### Which pack image is used for each level
 
 | Building   | Level 1        | Level 2      | Level 3                    | Level 4                         | Level 5          |

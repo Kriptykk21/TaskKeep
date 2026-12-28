@@ -56,6 +56,18 @@ public class Town
     // The running focus session, or null.
     public FocusSession? Focus { get; private set; }
 
+    // The day the advisor last greeted the ruler, or null if never.
+    public DateTime? LastGreeting { get; private set; }
+
+    // True on the first visit of a day: time for the advisor's morning greeting.
+    public bool NeedsGreeting => LastGreeting is not DateTime last || last.Date < Today;
+
+    // Called when the greeting is shown, so it only comes once a day.
+    public void MarkGreeted()
+    {
+        LastGreeting = Today;
+    }
+
     // The achievement whose title is shown in the banner, or null for none.
     public Achievement? ChosenTitle { get; private set; }
 
@@ -724,7 +736,8 @@ public class Town
         Focus?.ToSnapshot(),
         PomodorosCompleted,
         FocusMinutesTotal,
-        _announced.ToList());
+        _announced.ToList(),
+        LastGreeting);
 
     // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
@@ -787,6 +800,7 @@ public class Town
         town.Focus = FocusSession.FromSnapshot(data.Focus);
         town.PomodorosCompleted = Math.Max(0, data.PomodorosCompleted);
         town.FocusMinutesTotal = Math.Max(0, data.FocusMinutesTotal);
+        town.LastGreeting = data.LastGreeting?.Date;
 
         // The chosen title only counts if it was really claimed.
         if (data.ChosenTitle is Achievement chosen && town._claimed.Contains(chosen))

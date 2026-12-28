@@ -21,7 +21,11 @@ public enum Sound
     Masterwork,
     Streak,
     Coins,
-    First
+    First,
+
+    // The advisor says good morning, and mumbles while he talks
+    Greet,
+    Babble
 }
 
 /// <summary>
