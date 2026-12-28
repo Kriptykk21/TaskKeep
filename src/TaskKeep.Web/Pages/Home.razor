@@ -16,8 +16,22 @@
         <div class="hud">
             <button type="button" class="hud-settings" aria-label="Kingdom settings" @onclick="OpenSettings">⚙</button>
             <div class="hud-title">@town.FullTitle</div>
-            <div class="hud-gold">🪙 @town.Gold</div>
+            <button type="button" class="hud-settings hud-sound" aria-label="@(muted ? "Turn sound on" : "Turn sound off")"
+                    @onclick="ToggleMute">
+                @(muted ? "🔇" : "🔊")
+            </button>
+
+            @* The key is the amount, so the counter is drawn new (and bumps) every time the gold changes. *@
+            <div class="hud-gold @(goldKey > 0 ? "bump" : "")" @key="town.Gold">🪙 @town.Gold</div>
         </div>
+
+        @* "+15 🪙" floating up under the gold after earning or spending *@
+        @if (goldChange != 0)
+        {
+            <span class="gold-float @(goldChange < 0 ? "spent" : "")" @key="goldKey" aria-hidden="true">
+                @(goldChange > 0 ? "+" : "−")@Math.Abs(goldChange) 🪙
+            </span>
+        }
 
         @* Placement mode: a bar that says what you're placing, with a Cancel button *@
         @if (IsPlacing)
@@ -35,7 +49,7 @@
         }
         else if (message is not null && selected is null && selectedObstacle is null)
         {
-            <p class="toast">@message</p>
+            <p class="toast" @key="message">@message</p>
         }
 
         <TownScene Town="town"
@@ -43,6 +57,8 @@
                    OnSelectObstacle="SelectObstacle"
                    OnHarvest="b => Harvest(b.Id)"
                    OnCastleBubble="OpenChronicle"
+                   PopId="popId"
+                   PopKey="popKey"
                    Placing="IsPlacing"
                    GhostType="GhostTypeFor(town)"
                    GhostLevel="GhostLevelFor(town)"
@@ -213,6 +229,48 @@
     // The tile the ghost building stands on while placing.
     private GridPosition? ghostTile;
 
+    // ---------- Juice: sounds, bouncing buildings, floating gold ----------
+    private bool muted;
+    private Guid? popId;      // the building that bounces
+    private int popKey;       // goes up for every bounce
+    private int goldChange;   // the last "+15" or "−30"
+    private int goldKey;      // goes up for every change, so the float plays again
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            muted = await Sfx.IsMutedAsync(JS);
+            StateHasChanged();
+        }
+    }
+
+    private async Task ToggleMute()
+    {
+        muted = await Sfx.ToggleMuteAsync(JS);
+    }
+
+    // Plays a sound, shows how the gold changed, and bounces a building. Call it after something worked.
+    private async Task Juice(Sound sound, int goldBefore, Guid? bounce = null)
+    {
+        int change = Game.Town!.Gold - goldBefore;
+        if (change != 0)
+        {
+            goldChange = change;
+            goldKey++;
+        }
+
+        if (bounce is Guid id)
+        {
+            popId = id;
+            popKey++;
+        }
+
+        await Sfx.PlayAsync(JS, sound);
+    }
+
+    private Task Oops() => Sfx.PlayAsync(JS, Sound.Error);
+
     protected override async Task OnInitializedAsync()
     {
         if (!Game.HasTown)
@@ -235,19 +293,21 @@
     // ---------- Selecting a building ----------
 
     // Called by TownScene when a building is tapped.
-    private void SelectBuilding(Building building)
+    private async Task SelectBuilding(Building building)
     {
         selectedObstacle = null;
         selected = building;
         message = null;
+        await Sfx.PlayAsync(JS, Sound.Tap);
     }
 
     // Called by TownScene when a tree, bush or rock is tapped.
-    private void SelectObstacle(Obstacle obstacle)
+    private async Task SelectObstacle(Obstacle obstacle)
     {
         selected = null;
         selectedObstacle = obstacle;
         message = null;
+        await Sfx.PlayAsync(JS, Sound.Tap);
     }
 
     // Called by a panel's ✕ button or the dark backdrop.
@@ -264,6 +324,7 @@
     {
         var town = Game.Town!;
         var obstacle = town.GetObstacle(obstacleId);
+        int goldBefore = town.Gold;
 
         try
         {
@@ -272,12 +333,14 @@
         catch (InvalidOperationException ex)
         {
             message = ex.Message;
+            await Oops();
             return;
         }
 
         // The obstacle is gone, so close its panel and show the message over the town.
         selectedObstacle = null;
         message = $"You cleared a {obstacle.Kind.ToString().ToLowerInvariant()}.";
+        await Juice(Sound.Clear, goldBefore);
 
         await Game.SaveAsync();
     }
@@ -290,6 +353,7 @@
         selectedObstacle = null;
         message = null;
         buildMenuOpen = true;
+        _ = Sfx.PlayAsync(JS, Sound.Tap);
     }
 
     // Called by the Build menu: close it and let the player pick a tile.
@@ -360,32 +424,36 @@
     private async Task PlaceOnTile(GridPosition position)
     {
         var town = Game.Town!;
-        bool changed = false;
+        int goldBefore = town.Gold;
+        Guid? placed = null;
+        Sound sound = Sound.Build;
 
         try
         {
             if (placingType is BuildingType type)
             {
-                town.Build(type, position);
+                placed = town.Build(type, position).Id;
                 message = $"You built a {type}!";
-                changed = true;
             }
             else if (movingId is Guid id)
             {
                 town.MoveBuilding(id, position);
                 message = $"Your {town.GetBuilding(id).Type} has moved.";
-                changed = true;
+                placed = id;
+                sound = Sound.Tap;
             }
         }
         catch (InvalidOperationException ex)
         {
             message = ex.Message;
+            await Oops();
         }
 
         CancelPlacing();
 
-        if (changed)
+        if (placed is Guid done)
         {
+            await Juice(sound, goldBefore, done);
             await Game.SaveAsync();
         }
     }
@@ -396,6 +464,7 @@
     private async Task BuyDeal(int index)
     {
         var town = Game.Town!;
+        int goldBefore = town.Gold;
 
         try
         {
@@ -406,8 +475,11 @@
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException)
         {
             message = ex.Message;
+            await Oops();
             return;
         }
+
+        await Juice(Sound.Coin, goldBefore);
 
         await Game.SaveAsync();
     }
@@ -424,6 +496,8 @@
     // Called by the ForgePanel inside the Blacksmith's panel.
     private async Task BuyPerk(Perk perk)
     {
+        int goldBefore = Game.Town!.Gold;
+
         try
         {
             Game.Town!.BuyPerk(perk);
@@ -432,8 +506,11 @@
         catch (InvalidOperationException ex)
         {
             message = ex.Message;
+            await Oops();
             return;
         }
+
+        await Juice(Sound.Upgrade, goldBefore);
 
         await Game.SaveAsync();
     }
@@ -444,6 +521,7 @@
     private async Task Harvest(Guid buildingId)
     {
         var town = Game.Town!;
+        int goldBefore = town.Gold;
 
         try
         {
@@ -453,8 +531,11 @@
         catch (InvalidOperationException ex)
         {
             message = ex.Message;
+            await Oops();
             return;
         }
+
+        await Juice(Sound.Harvest, goldBefore, buildingId);
 
         await Game.SaveAsync();
     }
@@ -465,6 +546,7 @@
     private async Task Upgrade(Guid buildingId)
     {
         var town = Game.Town!;
+        int goldBefore = town.Gold;
 
         try
         {
@@ -473,11 +555,13 @@
         catch (InvalidOperationException ex)
         {
             message = ex.Message;
+            await Oops();
             return;
         }
 
         var building = town.GetBuilding(buildingId);
         message = $"Your {building.Type} is now level {building.Level}!";
+        await Juice(Sound.Upgrade, goldBefore, buildingId);
 
         await Game.SaveAsync();
     }

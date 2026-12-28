@@ -1835,6 +1835,7 @@ input {
     font-size: 13px;
     color: var(--red);
 }
+
 /* ---------- Focus (Pomodoro) ---------- */
 
 /* 🍅 on the town, bottom left above Build */
@@ -2041,4 +2042,197 @@ input {
 
 .focus-stop {
     align-self: center;
+}
+
+/* ---------- Juice: bounces, puffs, floating gold ---------- */
+
+/* Sound on/off in the banner (same round button as ⚙) */
+.hud-sound {
+    font-size: 17px;
+}
+
+/* A building that was just built, upgraded or harvested squashes and springs back */
+.town-building.pop,
+.building-label.pop {
+    transform-origin: 50% 100%;
+    animation: building-pop 0.5s ease-out;
+}
+
+@keyframes building-pop {
+    0% {
+        transform: translate(-50%, -100%) scale(1, 1);
+    }
+
+    25% {
+        transform: translate(-50%, -100%) scale(1.1, 0.88);
+    }
+
+    55% {
+        transform: translate(-50%, -100%) scale(0.95, 1.07);
+    }
+
+    80% {
+        transform: translate(-50%, -100%) scale(1.02, 0.98);
+    }
+
+    100% {
+        transform: translate(-50%, -100%) scale(1, 1);
+    }
+}
+
+/* A ring of dust on the ground under it */
+.dust-puff {
+    position: absolute;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    background: radial-gradient(closest-side, rgba(255, 244, 214, 0.9), rgba(255, 244, 214, 0) 75%);
+    pointer-events: none;
+    opacity: 0;
+    animation: dust 0.7s ease-out;
+}
+
+@keyframes dust {
+    0% {
+        opacity: 0.9;
+        transform: scale(0.6);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(1.6);
+    }
+}
+
+/* The gold counter bumps when the amount changes */
+.hud-gold.bump,
+.board-gold.bump {
+    animation: gold-bump 0.4s ease-out;
+}
+
+@keyframes gold-bump {
+    0% {
+        transform: scale(1);
+    }
+
+    35% {
+        transform: scale(1.25);
+        background: #fff1c2;
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
+/* "+15 🪙" floating up under the gold counter */
+.gold-float {
+    position: fixed;
+    top: calc(62px + env(safe-area-inset-top));
+    right: max(22px, calc(50% - 250px));
+    z-index: 200;
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--gold-light);
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.8);
+    pointer-events: none;
+    opacity: 0;
+    animation: gold-float 1.2s ease-out;
+}
+
+    .gold-float.spent {
+        color: #ffb3a6;
+    }
+
+@keyframes gold-float {
+    0% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.8);
+    }
+
+    15% {
+        opacity: 1;
+        transform: translateY(0) scale(1.1);
+    }
+
+    70% {
+        opacity: 1;
+        transform: translateY(-14px) scale(1);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(-26px) scale(1);
+    }
+}
+
+/* Messages pop in instead of just appearing */
+.board-toast {
+    animation: toast-in 0.3s ease-out;
+}
+
+.toast {
+    animation: toast-in-centered 0.3s ease-out;
+}
+
+@keyframes toast-in {
+    0% {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.96);
+    }
+
+    100% {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* .toast is centred with translateX(-50%), so its animation must keep that */
+@keyframes toast-in-centered {
+    0% {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-6px) scale(0.96);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateX(-50%);
+    }
+}
+
+/* Buttons sink a little when pressed */
+.primary:active:not(:disabled),
+.complete:active:not(:disabled),
+.choice:active:not(:disabled),
+.fab-small:active,
+.btn:active:not(:disabled),
+.forge-buy:active:not(:disabled),
+.secondary-btn:active:not(:disabled),
+.preset:active:not(:disabled),
+.focus-btn:active,
+.photo-btn:active,
+.title-choice:active,
+.hud-settings:active,
+.build-option:active:not(:disabled) {
+    transform: scale(0.96);
+}
+
+.primary, .complete, .choice, .fab-small, .btn, .forge-buy, .secondary-btn,
+.preset, .focus-btn, .photo-btn, .title-choice, .hud-settings, .build-option {
+    transition: transform 0.08s ease-out;
+}
+
+/* People who turned on "reduce motion" on their phone get no bouncing */
+@media (prefers-reduced-motion: reduce) {
+    .town-building.pop,
+    .building-label.pop,
+    .dust-puff,
+    .hud-gold.bump,
+    .board-gold.bump,
+    .board-toast,
+    .toast {
+        animation: none;
+    }
+
+    .gold-float {
+        animation-duration: 0.01s;
+    }
 }

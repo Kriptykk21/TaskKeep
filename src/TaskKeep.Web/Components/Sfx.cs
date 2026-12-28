@@ -1,0 +1,64 @@
+﻿using Microsoft.JSInterop;
+
+namespace TaskKeep.Web.Components;
+
+/// <summary>The sound effects of the game. The names match the sounds in taskkeep.js.</summary>
+public enum Sound
+{
+    Tap,
+    Coin,
+    Build,
+    Upgrade,
+    Harvest,
+    Clear,
+    Error,
+    Fail,
+    Fanfare,
+    Chime
+}
+
+/// <summary>
+/// Plays sound effects through taskkeep.js. If sound doesn't work (old browser, the script is
+/// missing), the game simply stays quiet: a sound must never break a button.
+/// </summary>
+public static class Sfx
+{
+    public static async Task PlayAsync(IJSRuntime js, Sound sound)
+    {
+        try
+        {
+            // "Coin" → "coin", the name used in taskkeep.js.
+            await js.InvokeVoidAsync("taskKeep.play", sound.ToString().ToLowerInvariant());
+        }
+        catch (JSException)
+        {
+            // No sound, no problem.
+        }
+    }
+
+    // Is the sound switched off on this device? (It's remembered in the browser, not in the save.)
+    public static async Task<bool> IsMutedAsync(IJSRuntime js)
+    {
+        try
+        {
+            return await js.InvokeAsync<bool>("taskKeep.isMuted");
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
+    // Switches the sound on or off and returns true when it is now muted.
+    public static async Task<bool> ToggleMuteAsync(IJSRuntime js)
+    {
+        try
+        {
+            return await js.InvokeAsync<bool>("taskKeep.toggleMute");
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+}

@@ -46,11 +46,26 @@
             {
                 @if (missingImages.Contains(building.Id))
                 {
-                    <div class="building-label" style="@iso.LabelStyle(position)">@building.Type @building.Level</div>
+                    @* No picture (e.g. on the live site): the name tag bounces instead *@
+                    <div @key="@(building.Id == PopId ? $"{building.Id}-{PopKey}" : building.Id.ToString())"
+                         class="building-label @(building.Id == PopId ? "pop" : "")"
+                         style="@iso.LabelStyle(position)">
+                        @building.Type @building.Level
+                    </div>
                 }
                 else
                 {
-                    <img class="town-building @(building.Id == MovingId ? "is-moving" : "")"
+                    bool popping = building.Id == PopId;
+
+                    @* A puff of dust on the ground when the building was just built or upgraded *@
+                    @if (popping)
+                    {
+                        <div class="dust-puff" @key="@($"dust-{PopKey}")" style="@iso.TileFaceStyle(position)"></div>
+                    }
+
+                    @* The key changes with every pop, so Blazor makes a new picture and the bounce plays again. *@
+                    <img @key="@(popping ? $"{building.Id}-{PopKey}" : building.Id.ToString())"
+                         class="town-building @(building.Id == MovingId ? "is-moving" : "") @(popping ? "pop" : "")"
                          src="@ImageFor(building.Type, building.Level)"
                          style="@iso.BuildingStyle(position)" alt=""
                          @onerror="() => missingImages.Add(building.Id)" />
@@ -165,6 +180,12 @@
 
     // Tapping the 👑 over the Castle.
     [Parameter] public EventCallback OnCastleBubble { get; set; }
+
+    // ---------- Juice ----------
+    // The building that should bounce (just built, upgraded or harvested), and a number that goes up
+    // every time, so the same building can bounce again.
+    [Parameter] public Guid? PopId { get; set; }
+    [Parameter] public int PopKey { get; set; }
 
     // ---------- Placement mode ----------
     [Parameter] public bool Placing { get; set; }

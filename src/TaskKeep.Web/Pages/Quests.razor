@@ -2,6 +2,8 @@
 @implements IDisposable
 @inject GameService Game
 @inject NavigationManager Nav
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
 
 <PageTitle>Quest Board – TaskKeep</PageTitle>
 
@@ -12,8 +14,13 @@
         <header class="board-top">
             <a class="board-back" href="">← Town</a>
             <h1 class="board-sign">Quest Board</h1>
-            <span class="board-gold">🪙 @town.Gold</span>
+            <span class="board-gold @(goldKey > 0 ? "bump" : "")" @key="town.Gold">🪙 @town.Gold</span>
         </header>
+
+        @if (goldChange > 0)
+        {
+            <span class="gold-float" @key="goldKey" aria-hidden="true">+@goldChange 🪙</span>
+        }
 
         @* Today's limits as little wooden tags: how many quests of each size still pay gold *@
         <div class="board-limits">
@@ -25,7 +32,7 @@
 
         @if (rewardMessage is not null)
         {
-            <p class="board-toast @(rewardWasGold ? "" : "none")">@rewardMessage</p>
+            <p class="board-toast @(rewardWasGold ? "" : "none")" @key="rewardMessage">@rewardMessage</p>
         }
 
         @if (saveError is not null)
@@ -200,6 +207,19 @@
 
     private void FocusOnHabit(Habit habit) => Nav.NavigateTo($"focus?habit={habit.Id}");
 
+    // Juice: the last gold earned, floating up under the counter.
+    private int goldChange;
+    private int goldKey;
+
+    private void ShowGold(int gold)
+    {
+        if (gold > 0)
+        {
+            goldChange = gold;
+            goldKey++;
+        }
+    }
+
     private string newTitle = "";
     private QuestSize newSize = QuestSize.Small;
     private string? errorMessage;
@@ -276,6 +296,7 @@
             ? $"⌛ Time's up! \"{failed[0].Title}\" has failed."
             : $"⌛ Time's up! {failed.Count} quests have failed.";
 
+        await Sfx.PlayAsync(JS, Sound.Fail);
         await Save();
     }
 
@@ -307,6 +328,7 @@
 
     private void OpenForm()
     {
+        _ = Sfx.PlayAsync(JS, Sound.Tap);
         formOpen = true;
         errorMessage = null;
         rewardMessage = null;
@@ -347,6 +369,7 @@
         if (string.IsNullOrWhiteSpace(newTitle))
         {
             errorMessage = "Your quest needs a title.";
+            await Sfx.PlayAsync(JS, Sound.Error);
             return;
         }
 
@@ -361,6 +384,7 @@
             catch (InvalidOperationException ex)
             {
                 errorMessage = ex.Message;
+                await Sfx.PlayAsync(JS, Sound.Error);
                 return;
             }
         }
@@ -373,6 +397,7 @@
             catch (ArgumentException ex)
             {
                 errorMessage = ex.Message;
+                await Sfx.PlayAsync(JS, Sound.Error);
                 return;
             }
         }
@@ -385,6 +410,7 @@
         errorMessage = null;
         formOpen = false;
 
+        await Sfx.PlayAsync(JS, Sound.Tap);   // pinned to the board
         await Save();
     }
 
@@ -403,11 +429,14 @@
             // The time ran out just before Done was tapped.
             rewardWasGold = false;
             rewardMessage = "⌛ " + ex.Message;
+            await Sfx.PlayAsync(JS, Sound.Fail);
             await Save();
             return;
         }
 
         rewardWasGold = gold > 0;
+        ShowGold(gold);
+        await Sfx.PlayAsync(JS, gold > 0 ? Sound.Coin : Sound.Tap);
 
         if (gold == 0)
         {
@@ -439,6 +468,8 @@
         int gold = town.CompleteHabit(habitId);
         int streak = town.HabitStreak(habitId);
         rewardWasGold = gold > 0;
+        ShowGold(gold);
+        await Sfx.PlayAsync(JS, gold > 0 ? Sound.Coin : Sound.Tap);
 
         string streakText = streak > 1 ? $" 🔥 {streak} days in a row!" : "";
         rewardMessage = gold > 0

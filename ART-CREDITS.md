@@ -20,8 +20,9 @@ The licence allows changes as long as they are credited and documented. These ar
    - Level 4: market stand + bread, plus a market table with apples
    - Level 5: the same as level 4, plus a second market table with fish
 5. **Grass background (`grass-pattern.webp`)** is a small repeating picture cut out of a field of the pack's grass tiles, scaled down to 256 × 128 px.
-6. **Trees, bushes, rocks and lake plants (`nature/`)** are pack pictures resized (trees 80%, bushes and plants 75%, rocks 55%), placed bottom-centred on a 256 × 300 px transparent canvas, converted to WebP and renamed (`tree-0.webp` …).
-7. No colours, outlines or shapes of the original art were changed.
+6. **Library pictures (`library-1.webp` … `library-5.webp`)** are five of the pack's cream-coloured houses, resized and placed exactly like the other buildings (point 1).
+7. **Trees, bushes, rocks and lake plants (`nature/`)** are pack pictures resized (trees 80%, bushes and plants 75%, rocks 55%), placed bottom-centred on a 256 × 300 px transparent canvas, converted to WebP and renamed (`tree-0.webp` …).
+8. No colours, outlines or shapes of the original art were changed.
 
 The pond (`tile-water.webp`) and the big lake (`nature/lake.webp`) are not from the pack: they were drawn for TaskKeep in a matching style.
 
@@ -34,6 +35,11 @@ The pond (`tile-water.webp`) and the big lake (`nature/lake.webp`) are not from 
 | Blacksmith | Ruin           | Hunter's lodge | House (yellow, stone base) | House (yellow, two storeys, stone) | Blacksmith    |
 | Market     | Market table   | Market stand | Stand + bread (combined)   | + apples table (combined)       | + fish table (combined) |
 | Castle     | Wooden tower base | Wooden tower | Clay tower              | Stone tower                     | Stone tower with roof |
+| Library    | Cream house 01 | Cream house 02 | Cream house 07           | Cream house 03                  | Cream house 04   |
+
+## Sounds
+
+All sound effects (coins, building, upgrades, the focus timer's bell, …) are made in code with the Web Audio API in `wwwroot/js/taskkeep.js`. No sound files or sound packs are used, so there is nothing to credit or licence.
 
 ### About the files in this repository
 
