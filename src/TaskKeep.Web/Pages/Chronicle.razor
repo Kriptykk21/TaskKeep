@@ -3,6 +3,7 @@
 @inject NavigationManager Nav
 @using Microsoft.JSInterop
 @inject IJSRuntime JS
+@implements IDisposable
 
 <PageTitle>Chronicle – TaskKeep</PageTitle>
 
@@ -17,7 +18,7 @@
 
         @if (message is not null)
         {
-            <p class="board-toast" @key="message">@message</p>
+            <p class="board-toast" @key="Toast.Key">@message</p>
         }
 
         @* What the Castle allows *@
@@ -148,7 +149,16 @@
 }
 
 @code {
-    private string? message;
+    // The message bar. It hides itself after a few seconds (see TimedMessage).
+    // "message" stays a normal-looking variable, so the rest of the page didn't need to change.
+    private TimedMessage? toast;
+    private TimedMessage Toast => toast ??= new TimedMessage(() => InvokeAsync(StateHasChanged));
+
+    private string? message
+    {
+        get => Toast.Text;
+        set => Toast.Show(value);
+    }
     private bool claimed;   // after a claim, the gold counter bumps
 
     protected override void OnInitialized()
@@ -200,4 +210,9 @@
 
     private static string ProgressStyle(int progress, int goal) =>
         "width: " + (progress * 100 / Math.Max(goal, 1)) + "%;";
+
+    public void Dispose()
+    {
+        toast?.Dispose();
+    }
 }

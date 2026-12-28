@@ -32,7 +32,7 @@
 
         @if (rewardMessage is not null)
         {
-            <p class="board-toast @(rewardWasGold ? "" : "none")" @key="rewardMessage">@rewardMessage</p>
+            <p class="board-toast @(rewardWasGold ? "" : "none")" @key="Toast.Key">@rewardMessage</p>
         }
 
         @if (saveError is not null)
@@ -223,7 +223,16 @@
     private string newTitle = "";
     private QuestSize newSize = QuestSize.Small;
     private string? errorMessage;
-    private string? rewardMessage;
+    // The message bar. It hides itself after a few seconds (see TimedMessage).
+    // "message" stays a normal-looking variable, so the rest of the page didn't need to change.
+    private TimedMessage? toast;
+    private TimedMessage Toast => toast ??= new TimedMessage(() => InvokeAsync(StateHasChanged));
+
+    private string? rewardMessage
+    {
+        get => Toast.Text;
+        set => Toast.Show(value);
+    }
     private bool rewardWasGold;
     private string? saveError;
     private bool formOpen;
@@ -304,6 +313,7 @@
     public void Dispose()
     {
         ticker?.Dispose();
+        toast?.Dispose();
     }
 
     private void ChooseTime(string choice)

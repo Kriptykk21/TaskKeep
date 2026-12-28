@@ -2236,3 +2236,34 @@ input {
         animation-duration: 0.01s;
     }
 }
+
+/* ---------- Messages fade away by themselves ---------- */
+/* The page removes them after 3.5 s (TimedMessage.cs); this fades them out just before. */
+
+.board-toast,
+.sheet .reward {
+    animation: toast-in 0.3s ease-out, message-out 0.5s ease-in 3s forwards;
+}
+
+.toast {
+    animation: toast-in-centered 0.3s ease-out, message-out 0.5s ease-in 3s forwards;
+}
+
+/* "Storage is full" must stay until it's fixed, so it doesn't fade */
+.board-toast.error-toast {
+    animation: toast-in 0.3s ease-out;
+}
+
+@keyframes message-out {
+    to {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .board-toast,
+    .sheet .reward,
+    .toast {
+        animation: none;
+    }
+}

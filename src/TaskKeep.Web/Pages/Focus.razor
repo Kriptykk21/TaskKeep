@@ -21,7 +21,7 @@
 
         @if (message is not null)
         {
-            <p class="board-toast">@message</p>
+            <p class="board-toast" @key="Toast.Key">@message</p>
         }
 
         @if (town.LibraryLevel == 0)
@@ -132,7 +132,16 @@
     private FocusPreset chosenPreset = FocusPreset.Classic;
     private int customFocus = 25;
     private int customBreak = 5;
-    private string? message;
+    // The message bar. It hides itself after a few seconds (see TimedMessage).
+    // "message" stays a normal-looking variable, so the rest of the page didn't need to change.
+    private TimedMessage? toast;
+    private TimedMessage Toast => toast ??= new TimedMessage(() => InvokeAsync(StateHasChanged));
+
+    private string? message
+    {
+        get => Toast.Text;
+        set => Toast.Show(value);
+    }
     private PeriodicTimer? ticker;
 
     // Back to the quest board if we came from a quest or habit, otherwise to the town.
@@ -188,6 +197,7 @@
     public void Dispose()
     {
         ticker?.Dispose();
+        toast?.Dispose();
     }
 
     // ---------- Buttons ----------

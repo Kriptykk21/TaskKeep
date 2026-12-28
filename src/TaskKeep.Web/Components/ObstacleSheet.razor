@@ -11,7 +11,8 @@
 
     @if (Message is not null)
     {
-        <p class="reward">@Message</p>
+        @* The key changes with every new message, so the fade plays again *@
+        <p class="reward" @key="MessageKey">@Message</p>
     }
 
     <div class="building">
@@ -45,6 +46,9 @@
     // What clearing costs for this town (half with the Sharper Axes upgrade).
     [Parameter] public int ClearCost { get; set; }
     [Parameter] public string? Message { get; set; }
+
+    // Changes every time a new message is shown (from the page's TimedMessage).
+    [Parameter] public int MessageKey { get; set; }
     [Parameter] public EventCallback<Obstacle> OnClear { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 

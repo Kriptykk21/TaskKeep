@@ -10,7 +10,8 @@
 
     @if (Message is not null)
     {
-        <p class="reward">@Message</p>
+        @* The key changes with every new message, so the fade plays again *@
+        <p class="reward" @key="MessageKey">@Message</p>
     }
 
     <BuildingCard Building="Building"
@@ -75,6 +76,9 @@
 
     // Optional message, e.g. "Your Farm is now level 2!"
     [Parameter] public string? Message { get; set; }
+
+    // Changes every time a new message is shown (from the page's TimedMessage).
+    [Parameter] public int MessageKey { get; set; }
 
     [Parameter] public EventCallback<Building> OnUpgrade { get; set; }
     [Parameter] public EventCallback<Building> OnMove { get; set; }

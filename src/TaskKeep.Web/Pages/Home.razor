@@ -4,6 +4,7 @@
 @inject NavigationManager Nav
 @using Microsoft.JSInterop
 @inject IJSRuntime JS
+@implements IDisposable
 
 <PageTitle>TaskKeep</PageTitle>
 
@@ -17,7 +18,9 @@
             <button type="button" class="hud-settings" aria-label="Kingdom settings" @onclick="OpenSettings">⚙</button>
             <div class="hud-title">@town.FullTitle</div>
             <button type="button" class="hud-settings hud-sound" aria-label="@(muted ? "Turn sound on" : "Turn sound off")"
-                    @onclick="ToggleMute">@(muted ? "🔇" : "🔊")</button>
+                    @onclick="ToggleMute">
+                @(muted ? "🔇" : "🔊")
+            </button>
 
             @* The key is the amount, so the counter is drawn new (and bumps) every time the gold changes. *@
             <div class="hud-gold @(goldKey > 0 ? "bump" : "")" @key="town.Gold">🪙 @town.Gold</div>
@@ -38,14 +41,16 @@
                 <span>@PlacementText(town)</span>
                 <div class="placement-actions">
                     <button type="button" class="place-confirm" disabled="@(!CanConfirm(town))"
-                            @onclick="ConfirmPlacement">Place ✓</button>
+                            @onclick="ConfirmPlacement">
+                        Place ✓
+                    </button>
                     <button type="button" @onclick="CancelPlacing">Cancel</button>
                 </div>
             </div>
         }
         else if (message is not null && selected is null && selectedObstacle is null)
         {
-            <p class="toast" @key="message">@message</p>
+            <p class="toast" @key="Toast.Key">@message</p>
         }
 
         <TownScene Town="town"
@@ -69,6 +74,7 @@
                            Gold="town.Gold"
                            CanUpgrade="town.CanUpgrade(selected.Id)"
                            Message="@message"
+                           MessageKey="Toast.Key"
                            OnUpgrade="b => Upgrade(b.Id)"
                            OnMove="StartMove"
                            HarvestReady="town.IsHarvestReady(selected.Id)"
@@ -131,6 +137,7 @@
                            CanClear="town.CanClear(selectedObstacle.Id)"
                            ClearCost="town.ClearCostOf(selectedObstacle)"
                            Message="@message"
+                           MessageKey="Toast.Key"
                            OnClear="o => ClearObstacle(o.Id)"
                            OnClose="CloseSheet" />
         }
@@ -204,7 +211,16 @@
 }
 
 @code {
-    private string? message;
+    // The message bar. It hides itself after a few seconds (see TimedMessage).
+    // "message" stays a normal-looking variable, so the rest of the page didn't need to change.
+    private TimedMessage? toast;
+    private TimedMessage Toast => toast ??= new TimedMessage(() => InvokeAsync(StateHasChanged));
+
+    private string? message
+    {
+        get => Toast.Text;
+        set => Toast.Show(value);
+    }
     private bool confirmReset;
 
     // The building or obstacle whose panel is open. null = no panel.
@@ -601,5 +617,10 @@
         CancelPlacing();
         await Game.ResetAsync();
         Nav.NavigateTo("create");
+    }
+
+    public void Dispose()
+    {
+        toast?.Dispose();
     }
 }
