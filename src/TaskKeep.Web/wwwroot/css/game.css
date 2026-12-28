@@ -2936,26 +2936,36 @@ input {
     filter: drop-shadow(0 0 0.6px #3a2438) drop-shadow(0 1px 0.6px #3a2438);
     stroke-linecap: round;
     stroke-linejoin: round;
-    animation: bird-flap 0.5s ease-in-out infinite alternate;
 }
 
-    .bird:nth-child(2) {
-        left: 34%;
-        top: 9px;
-        animation-delay: -0.2s;
-    }
+/* Each wing swings around the body (the point 12, 8 in the drawing), so the bird itself never flips */
+.wing {
+    transform-origin: 12px 8px;
+    animation: wing-left 0.42s ease-in-out infinite alternate;
+    animation-delay: inherit;
+}
 
-    .bird:nth-child(3) {
-        left: 52%;
-        top: -7px;
-        animation-delay: -0.35s;
-    }
+.wing-right {
+    animation-name: wing-right;
+}
 
-    .bird:nth-child(4) {
-        left: 82%;
-        top: 4px;
-        animation-delay: -0.1s;
-    }
+.bird:nth-child(2) {
+    left: 34%;
+    top: 9px;
+    animation-delay: -0.2s;
+}
+
+.bird:nth-child(3) {
+    left: 52%;
+    top: -7px;
+    animation-delay: -0.35s;
+}
+
+.bird:nth-child(4) {
+    left: 82%;
+    top: 4px;
+    animation-delay: -0.1s;
+}
 
 /* They need a third of the time to cross; the rest of it they are away */
 @keyframes birds-cross {
@@ -2968,13 +2978,23 @@ input {
     }
 }
 
-@keyframes bird-flap {
+@keyframes wing-left {
     from {
-        transform: scaleY(1.1);
+        transform: rotate(12deg);
     }
 
     to {
-        transform: scaleY(-0.4);
+        transform: rotate(-38deg);
+    }
+}
+
+@keyframes wing-right {
+    from {
+        transform: rotate(-12deg);
+    }
+
+    to {
+        transform: rotate(38deg);
     }
 }
 
