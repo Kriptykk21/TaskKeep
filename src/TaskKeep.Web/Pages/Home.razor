@@ -62,6 +62,7 @@
                    OnCastleBubble="OpenChronicle"
                    PopId="popId"
                    PopKey="popKey"
+                   Hour="Hour"
                    Placing="IsPlacing"
                    GhostType="GhostTypeFor(town)"
                    GhostLevel="GhostLevelFor(town)"
@@ -223,6 +224,9 @@
 }
 
 @code {
+    // Only for testing and screenshots: open the town with ?hour=22 to see it at night.
+    [SupplyParameterFromQuery] public int? Hour { get; set; }
+
     // The message bar. It hides itself after a few seconds (see TimedMessage).
     // "message" stays a normal-looking variable, so the rest of the page didn't need to change.
     private TimedMessage? toast;

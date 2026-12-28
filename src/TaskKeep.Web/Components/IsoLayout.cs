@@ -41,6 +41,10 @@ public sealed class IsoLayout
     // Things further back (smaller X + Y) must be drawn first.
     public static int Depth(GridPosition p) => p.X + p.Y;
 
+    // The z-index of something standing on this tile. Two steps per depth, so a villager (+1)
+    // fits between a building on their own tile row and the next row.
+    public static int Layer(GridPosition p) => Depth(p) * 2;
+
     // ---------- Styles for the parts of the town ----------
 
     public string SceneStyle => Css($"aspect-ratio: {SceneWidth} / {SceneHeight};");
@@ -89,6 +93,19 @@ public sealed class IsoLayout
     // The harvest bubble floats above a building (bottom centre, like buildings).
     public string BubbleStyle(GridPosition p) =>
         Box(TileLeft(p) + HalfWidth, TileTop(p) + BuildingFoot - 380, null);
+
+    // A villager stands in the middle of a tile (bottom centre, like buildings).
+    public string VillagerStyle(GridPosition p) =>
+        Box(TileLeft(p) + HalfWidth, TileTop(p) + FaceTop + FaceHeight / 2 + 40, 140);
+
+    // A point on a building's picture, e.g. its chimney. across and down are 0–1 inside the picture
+    // (420 × 400 px, so its height is 400/420 of its width). The width is a good size for smoke and light.
+    public string PointOnBuilding(GridPosition p, double across, double down)
+    {
+        double height = BuildingWidth * 400 / 420;
+        return Box(TileLeft(p) + HalfWidth + (across - 0.5) * BuildingWidth,
+                   TileTop(p) + BuildingFoot - (1 - down) * height, 100);
+    }
 
     // A flat picture (like a lake) centred on a tile, size in pack pixels.
     public string CenteredStyle(GridPosition p, double width, double height) =>

@@ -1,0 +1,153 @@
+﻿@using System.Globalization
+@using TaskKeep.Core.Map
+@implements IDisposable
+@* Everything that makes the town feel alive: villagers, chimney smoke, birds, and day and night.
+   Pure decoration: nothing here can be tapped or is saved.
+
+   It is its own component with its own timer, so a villager's step only redraws this small part,
+   not the whole town. The movement itself is done by CSS. *@
+
+@* Villagers. They sit between the buildings: the z-index says who stands in front. *@
+@foreach (var villager in folk.Villagers)
+{
+    <div @key="villager.Id" class="villager @(villager.IsWalking ? "walking" : "") @(villager.FacesLeft ? "left" : "")"
+         style="@Iso.VillagerStyle(villager.Position) z-index: @DepthOf(villager); --look: @villager.Look;"
+         aria-hidden="true">
+        <div class="villager-body"></div>
+    </div>
+}
+
+@* Smoke from the chimneys *@
+@foreach (var building in Town.Buildings)
+{
+    @if (building.Id != HiddenId && ChimneyOf(building) is (double across, double down))
+    {
+        <div @key="building.Id" class="smoke" aria-hidden="true"
+             style="@Iso.PointOnBuilding(building.Position, across, down) z-index: @(IsoLayout.Layer(building.Position) + 1);">
+            <span></span><span></span><span></span>
+        </div>
+    }
+}
+
+@* The light: a colour over the whole view, soft and warm in the morning and evening, blue at night *@
+<div class="sky sky-@Phase.ToString().ToLowerInvariant()" aria-hidden="true"></div>
+
+@if (Phase is DayPhase.Dusk or DayPhase.Night)
+{
+    @* Candle light around the houses *@
+    @foreach (var building in Town.Buildings)
+    {
+        @if (building.Id != HiddenId && HasLight(building))
+        {
+            <div @key="@($"light-{building.Id}")" class="house-light" aria-hidden="true"
+                 style="@Iso.PointOnBuilding(building.Position, 0.5, 0.72) @FlickerDelay(building)"></div>
+        }
+    }
+}
+
+@if (Phase == DayPhase.Night)
+{
+    <div class="fireflies" aria-hidden="true">
+        @for (int i = 0; i < 12; i++)
+        {
+            <span style="@FireflyStyle(i)"></span>
+        }
+    </div>
+}
+else
+{
+    @* A small flock flies over now and then *@
+    <div class="birds" aria-hidden="true">
+        @for (int i = 0; i < 4; i++)
+        {
+            <svg class="bird" viewBox="0 0 24 12"><path d="M1 3 Q7 1 12 8 Q17 1 23 3" /></svg>
+        }
+    </div>
+}
+
+@code {
+    // One step takes 2.4 seconds. The CSS (.villager) uses the same time to slide to the next tile.
+    private static readonly TimeSpan StepTime = TimeSpan.FromSeconds(2.4);
+
+    [Parameter, EditorRequired] public Town Town { get; set; } = default!;
+    [Parameter, EditorRequired] public IsoLayout Iso { get; set; } = default!;
+
+    // The building being moved right now: no smoke or light at its old spot.
+    [Parameter] public Guid? HiddenId { get; set; }
+
+    // Pretend it's this hour (0–23), to look at the night during the day: open the town with ?hour=22
+    [Parameter] public int? Hour { get; set; }
+
+    private readonly Townsfolk folk = new();
+    private PeriodicTimer? timer;
+
+    private DayPhase Phase => DayCycle.PhaseAt(
+        Hour is int hour ? Town.Now.Date.AddHours(Math.Clamp(hour, 0, 23)) : Town.Now);
+
+    protected override void OnInitialized()
+    {
+        // A few steps before the first picture, so the town isn't empty when you open it.
+        for (int i = 0; i < Townsfolk.MaxVillagers + 4; i++)
+        {
+            folk.Step(Town, Phase);
+        }
+
+        _ = LiveAsync();
+    }
+
+    private async Task LiveAsync()
+    {
+        timer = new PeriodicTimer(StepTime);
+
+        try
+        {
+            while (await timer.WaitForNextTickAsync())
+            {
+                folk.Step(Town, Phase);
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The page was closed while waiting.
+        }
+    }
+
+    public void Dispose()
+    {
+        timer?.Dispose();
+    }
+
+    // Between two tiles, a villager counts as standing on the front one, so nothing covers them too early.
+    private static int DepthOf(Villager villager) =>
+        Math.Max(IsoLayout.Layer(villager.Position), IsoLayout.Layer(villager.Previous)) + 1;
+
+    // Where the smoke comes out of each picture: how far across and down (0–1), or null for no smoke.
+    private static (double Across, double Down)? ChimneyOf(Building building) => (building.Type, building.Level) switch
+    {
+        (BuildingType.Farm, 4) => (0.39, 0.37),
+        (BuildingType.Tavern, 5) => (0.50, 0.48),
+        (BuildingType.Tavern, 4) => (0.51, 0.28),
+        (BuildingType.Tavern, 3) => (0.51, 0.38),
+        (BuildingType.Tavern, _) => (0.51, 0.48),
+        (BuildingType.Blacksmith, 5) => (0.36, 0.49),
+        (BuildingType.Blacksmith, 4) => (0.52, 0.30),
+        (BuildingType.Blacksmith, 3) => (0.52, 0.40),
+        (BuildingType.Library, >= 4) => (0.51, 0.28),
+        (BuildingType.Library, 3) => (0.51, 0.38),
+        (BuildingType.Library, _) => (0.51, 0.48),
+        _ => null
+    };
+
+    // Hay, ruins and a table have no candles inside.
+    private static bool HasLight(Building building) =>
+        building.Level > 1 || building.Type is BuildingType.Tavern or BuildingType.Library;
+
+    // Every house flickers in its own rhythm.
+    private static string FlickerDelay(Building building) =>
+        $"animation-delay: -{(building.Position.X * 7 + building.Position.Y * 3) % 5}s;";
+
+    // Spread over the land; the numbers only have to look random.
+    private static string FireflyStyle(int i) => string.Create(CultureInfo.InvariantCulture,
+        $"left: {8 + i * 37 % 84}%; top: {38 + i * 23 % 52}%; animation-delay: -{i * 1.3}s; animation-duration: {6 + i % 4}s;");
+}

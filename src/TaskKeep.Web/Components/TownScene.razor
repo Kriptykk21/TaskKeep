@@ -33,12 +33,12 @@
             {
                 @if (missingImages.Contains(obstacle.Id))
                 {
-                    <div class="prop-label" style="@iso.PropStyle(position)">@NatureArt.Symbol(obstacle.Kind)</div>
+                    <div class="prop-label" style="@iso.PropStyle(position) @Layer(position)">@NatureArt.Symbol(obstacle.Kind)</div>
                 }
                 else
                 {
                     <img class="town-prop" src="@NatureArt.ObstacleImage(obstacle.Kind, obstacle.Variant)"
-                         style="@iso.PropStyle(position)" alt=""
+                         style="@iso.PropStyle(position) @Layer(position)" alt=""
                          @onerror="() => missingImages.Add(obstacle.Id)" />
                 }
             }
@@ -49,7 +49,7 @@
                     @* No picture (e.g. on the live site): the name tag bounces instead *@
                     <div @key="@(building.Id == PopId ? $"{building.Id}-{PopKey}" : building.Id.ToString())"
                          class="building-label @(building.Id == PopId ? "pop" : "")"
-                         style="@iso.LabelStyle(position)">
+                         style="@iso.LabelStyle(position) @Layer(position)">
                         @building.Type @building.Level
                     </div>
                 }
@@ -60,25 +60,30 @@
                     @* A puff of dust on the ground when the building was just built or upgraded *@
                     @if (popping)
                     {
-                        <div class="dust-puff" @key="@($"dust-{PopKey}")" style="@iso.TileFaceStyle(position)"></div>
+                        <div class="dust-puff" @key="@($"dust-{PopKey}")" style="@iso.TileFaceStyle(position) @Layer(position)"></div>
                     }
 
                     @* The key changes with every pop, so Blazor makes a new picture and the bounce plays again. *@
                     <img @key="@(popping ? $"{building.Id}-{PopKey}" : building.Id.ToString())"
                          class="town-building @(building.Id == MovingId ? "is-moving" : "") @(popping ? "pop" : "")"
                          src="@ImageFor(building.Type, building.Level)"
-                         style="@iso.BuildingStyle(position)" alt=""
+                         style="@iso.BuildingStyle(position) @Layer(position)" alt=""
                          @onerror="() => missingImages.Add(building.Id)" />
                 }
             }
         }
 
-        @* 5. The world in front of the land. *@
-        <TownScenery Size="Town.Map.Size" Front="true" />
+        @* 5. The world in front of the land. The box keeps it above everything on the land. *@
+        <div class="scenery-front">
+            <TownScenery Size="Town.Map.Size" Front="true" />
+        </div>
+
+        @* 6. Villagers, smoke, birds, and day and night. *@
+        <TownLife Town="Town" Iso="iso" HiddenId="MovingId" Hour="Hour" />
 
         @if (Placing)
         {
-            @* 6a. Placement mode: free tiles glow softly… *@
+            @* 7a. Placement mode: free tiles glow softly… *@
             @foreach (var position in Town.FreePositions())
             {
                 <div class="tile-free" style="@iso.TileFaceStyle(position)"></div>
@@ -109,7 +114,7 @@
         }
         else
         {
-            @* 6b. Normal mode: invisible tap zones over every building and obstacle. *@
+            @* 7b. Normal mode: invisible tap zones over every building and obstacle. *@
             @foreach (var obstacle in Town.Obstacles)
             {
                 <button type="button" class="map-hit" style="@iso.PropHitStyle(obstacle.Position)"
@@ -124,7 +129,7 @@
                         @onclick="() => OnSelect.InvokeAsync(building)"></button>
             }
 
-            @* 6c. A crown over the Castle when achievements are waiting to be claimed. *@
+            @* 7c. A crown over the Castle when achievements are waiting to be claimed. *@
             @if (Town.ClaimableCount > 0 &&
                  Town.Buildings.FirstOrDefault(b => b.Type == BuildingType.Castle) is Building castle)
             {
@@ -135,7 +140,7 @@
                 </button>
             }
 
-            @* 6d. A cart over the Market when none of today's deals are bought yet. *@
+            @* 7d. A cart over the Market when none of today's deals are bought yet. *@
             @if (Town.TodaysDeals.Count > 0 &&
                  !Enumerable.Range(0, Town.TodaysDeals.Count).Any(Town.IsDealBought) &&
                  Town.Buildings.FirstOrDefault(b => b.Type == BuildingType.Market) is Building market)
@@ -147,7 +152,7 @@
                 </button>
             }
 
-            @* 6e. A bubble over every farm with a harvest waiting. Tap it to collect. *@
+            @* 7e. A bubble over every farm with a harvest waiting. Tap it to collect. *@
             @foreach (var building in Town.ReadyHarvests)
             {
                 <button type="button" class="harvest-bubble" style="@iso.BubbleStyle(building.Position)"
@@ -161,7 +166,7 @@
 
     @if (Placing)
     {
-        @* 7. In placement mode, a see-through layer over the whole screen catches the mouse and fingers. *@
+        @* 8. In placement mode, a see-through layer over the whole screen catches the mouse and fingers. *@
         <div class="place-layer"
              @onpointerdown="PointerDown"
              @onpointermove="PointerMove"
@@ -186,6 +191,9 @@
     // every time, so the same building can bounce again.
     [Parameter] public Guid? PopId { get; set; }
     [Parameter] public int PopKey { get; set; }
+
+    // Pretend it's this hour, to test day and night (see TownLife).
+    [Parameter] public int? Hour { get; set; }
 
     // ---------- Placement mode ----------
     [Parameter] public bool Placing { get; set; }
@@ -214,6 +222,10 @@
             iso = new IsoLayout(Town.Map.Size);
         }
     }
+
+    // Who stands in front of whom, as CSS. Villagers walk between the buildings, so the order in the
+    // HTML isn't enough anymore.
+    private static string Layer(GridPosition position) => $"z-index: {IsoLayout.Layer(position)};";
 
     private IEnumerable<GridPosition> TilesBackToFront =>
         Town.Map.AllPositions().OrderBy(IsoLayout.Depth);

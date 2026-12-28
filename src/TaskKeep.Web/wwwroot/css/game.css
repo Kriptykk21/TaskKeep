@@ -2767,3 +2767,332 @@ input {
         animation: none;
     }
 }
+
+/* ---------- The living town: villagers, smoke, birds, day and night ---------- */
+
+/* Layers inside the town scene, from back to front:
+   0–29   buildings, trees and villagers (set per tile in TownScene and TownLife)
+   30–39  the forest in front, and placement mode
+   40–49  the light, and what glows or flies above it
+   50+    things you can tap                                                       */
+.scenery-front {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+}
+
+.tile-free {
+    z-index: 31;
+}
+
+.ghost-tile {
+    z-index: 32;
+}
+
+.ghost-building,
+.ghost-label {
+    z-index: 33;
+}
+
+.map-hit {
+    z-index: 50;
+}
+
+.harvest-bubble {
+    z-index: 51;
+}
+
+/* ---------- Villagers ---------- */
+
+/* They slide to the next tile in exactly one step (2.4 s, StepTime in TownLife.razor) */
+.villager {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    pointer-events: none;
+    transition: left 2.4s linear, top 2.4s linear;
+    animation: villager-in 0.6s ease-out;
+}
+
+    /* A soft shadow under the feet */
+    .villager::before {
+        content: "";
+        position: absolute;
+        left: 12%;
+        bottom: -2%;
+        width: 76%;
+        height: 16%;
+        background: rgba(30, 20, 30, 0.28);
+        border-radius: 50%;
+    }
+
+@keyframes villager-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* The picture has 6 rows (one per villager) and 3 columns (standing, left foot, right foot) */
+.villager-body {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    background-image: url("../images/villagers/villagers.png");
+    background-size: 300% 600%;
+    background-position: 0% calc(var(--look) * 20%);
+}
+
+.villager.walking .villager-body {
+    animation: villager-walk 0.64s steps(1) infinite;
+}
+
+.villager.left .villager-body {
+    transform: scaleX(-1);
+}
+
+@keyframes villager-walk {
+    0% {
+        background-position: 50% calc(var(--look) * 20%);
+    }
+
+    25% {
+        background-position: 0% calc(var(--look) * 20%);
+    }
+
+    50% {
+        background-position: 100% calc(var(--look) * 20%);
+    }
+
+    75% {
+        background-position: 0% calc(var(--look) * 20%);
+    }
+}
+
+/* ---------- Chimney smoke ---------- */
+
+.smoke {
+    position: absolute;
+    pointer-events: none;
+}
+
+    .smoke span {
+        position: absolute;
+        left: -40%;
+        bottom: 0;
+        width: 80%;
+        aspect-ratio: 1;
+        background: rgba(245, 240, 235, 0.75);
+        border-radius: 50%;
+        opacity: 0;
+        animation: smoke-rise 4.5s ease-out infinite;
+    }
+
+        .smoke span:nth-child(2) {
+            animation-delay: 1.5s;
+        }
+
+        .smoke span:nth-child(3) {
+            animation-delay: 3s;
+        }
+
+@keyframes smoke-rise {
+    0% {
+        opacity: 0;
+        transform: translate(0, 30%) scale(0.4);
+    }
+
+    15% {
+        opacity: 0.8;
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(130%, -330%) scale(1.9);
+    }
+}
+
+/* ---------- Birds ---------- */
+
+.birds {
+    position: absolute;
+    top: 22%;
+    left: -40%;
+    z-index: 42;
+    width: 15%;
+    pointer-events: none;
+    animation: birds-cross 36s linear 4s infinite backwards;
+}
+
+.bird {
+    position: absolute;
+    width: 26%;
+    fill: none;
+    stroke: #fffaf0;
+    stroke-width: 3;
+    overflow: visible;
+    filter: drop-shadow(0 0 0.6px #3a2438) drop-shadow(0 1px 0.6px #3a2438);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    animation: bird-flap 0.5s ease-in-out infinite alternate;
+}
+
+    .bird:nth-child(2) {
+        left: 34%;
+        top: 9px;
+        animation-delay: -0.2s;
+    }
+
+    .bird:nth-child(3) {
+        left: 52%;
+        top: -7px;
+        animation-delay: -0.35s;
+    }
+
+    .bird:nth-child(4) {
+        left: 82%;
+        top: 4px;
+        animation-delay: -0.1s;
+    }
+
+/* They need a third of the time to cross; the rest of it they are away */
+@keyframes birds-cross {
+    0% {
+        transform: translate(0, 0);
+    }
+
+    35%, 100% {
+        transform: translate(1200%, -90px);
+    }
+}
+
+@keyframes bird-flap {
+    from {
+        transform: scaleY(1.1);
+    }
+
+    to {
+        transform: scaleY(-0.4);
+    }
+}
+
+/* ---------- Day and night ---------- */
+
+/* Much bigger than the town, so it also covers the grass around it when you move the map */
+.sky {
+    position: absolute;
+    inset: -300%;
+    z-index: 40;
+    pointer-events: none;
+    transition: background-color 4s ease;
+}
+
+.sky-day {
+    background-color: rgba(255, 255, 255, 0);
+}
+
+.sky-dawn {
+    background-color: rgba(255, 176, 120, 0.2);
+}
+
+.sky-dusk {
+    background-color: rgba(206, 62, 96, 0.24);
+}
+
+.sky-night {
+    background-color: rgba(14, 24, 104, 0.58);
+}
+
+/* Warm candle light around a house */
+.house-light {
+    position: absolute;
+    z-index: 41;
+    pointer-events: none;
+    animation: candle 5s ease-in-out infinite;
+}
+
+    .house-light::before {
+        content: "";
+        position: absolute;
+        left: -340%;
+        top: 0;
+        width: 680%;
+        aspect-ratio: 1;
+        background: radial-gradient(closest-side, rgba(255, 186, 84, 0.55), rgba(255, 160, 60, 0.2) 50%, rgba(255, 150, 50, 0));
+        transform: translateY(-50%);
+    }
+
+@keyframes candle {
+    0%, 100% {
+        opacity: 0.95;
+    }
+
+    30% {
+        opacity: 0.8;
+    }
+
+    45% {
+        opacity: 1;
+    }
+
+    70% {
+        opacity: 0.85;
+    }
+}
+
+/* Fireflies over the grass at night */
+.fireflies {
+    position: absolute;
+    inset: 0;
+    z-index: 42;
+    pointer-events: none;
+}
+
+    .fireflies span {
+        position: absolute;
+        width: 4px;
+        height: 4px;
+        background: #f6ff9a;
+        border-radius: 50%;
+        box-shadow: 0 0 7px 3px rgba(226, 255, 120, 0.55);
+        opacity: 0;
+        animation: firefly 7s ease-in-out infinite;
+    }
+
+@keyframes firefly {
+    0%, 100% {
+        opacity: 0;
+        transform: translate(0, 0);
+    }
+
+    25% {
+        opacity: 1;
+        transform: translate(12px, -14px);
+    }
+
+    50% {
+        opacity: 0.2;
+        transform: translate(26px, -4px);
+    }
+
+    75% {
+        opacity: 1;
+        transform: translate(10px, 10px);
+    }
+}
+
+/* Reduce motion: no moving things, only the light changes */
+@media (prefers-reduced-motion: reduce) {
+    .villager,
+    .smoke,
+    .birds,
+    .fireflies {
+        display: none;
+    }
+
+    .house-light {
+        animation: none;
+    }
+}

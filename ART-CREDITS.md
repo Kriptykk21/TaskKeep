@@ -41,6 +41,10 @@ Aldric, the royal steward (`src/TaskKeep.Web/wwwroot/images/advisor/advisor-wiza
 | Castle     | Wooden tower base | Wooden tower | Clay tower              | Stone tower                     | Stone tower with roof |
 | Library    | Cream house 01 | Cream house 02 | Cream house 07           | Cream house 03                  | Cream house 04   |
 
+## Villagers
+
+The six villagers (`src/TaskKeep.Web/wwwroot/images/villagers/villagers.png`) are original drawings made for TaskKeep, in a style that matches the buildings. They are not from any asset pack, so they are included in this repository. The file has one row per villager and three columns: standing, left foot, right foot. The smoke, birds, lights and fireflies are drawn with CSS and SVG.
+
 ## Sounds
 
 All sound effects (coins, building, upgrades, the focus timer's bell, …) are made in code with the Web Audio API in `wwwroot/js/taskkeep.js`. No sound files or sound packs are used, so there is nothing to credit or licence.
