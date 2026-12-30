@@ -29,6 +29,18 @@
             <span class="build-cost">🪙 @Town.RoadCost</span>
         </button>
 
+        <button type="button" class="build-option" @onclick="() => OnPonds.InvokeAsync()">
+            <span class="build-pic">
+                <svg class="build-pond" viewBox="0 0 64 40" aria-hidden="true">
+                    <path d="M6 20C6 8 20 6 32 7C48 5 60 11 58 21C58 32 44 35 31 34C18 36 6 31 6 20Z" />
+                    <path class="water-wave" d="M18 17q5 -4 10 0t10 0M28 26q5 -4 10 0t10 0" />
+                </svg>
+            </span>
+            <span class="build-name">Ponds</span>
+            <span class="build-owned">Villagers fish here, and swim on summer days</span>
+            <span class="build-cost">🪙 @Town.PondCost</span>
+        </button>
+
         @if (Town.NextLandSize is int landSize)
         {
             <button type="button" class="build-option" disabled="@(!Town.CanExtendLand)"
@@ -80,6 +92,7 @@
     // Called with the type the player picked.
     [Parameter] public EventCallback<BuildingType> OnPick { get; set; }
     [Parameter] public EventCallback OnRoads { get; set; }      // the player picked "Roads"
+    [Parameter] public EventCallback OnPonds { get; set; }      // …or "Ponds"
     [Parameter] public EventCallback OnMoreLand { get; set; }   // …or "More land"
     [Parameter] public EventCallback OnClose { get; set; }
 

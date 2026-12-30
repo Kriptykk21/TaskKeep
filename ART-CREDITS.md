@@ -24,7 +24,7 @@ The licence allows changes as long as they are credited and documented. These ar
 7. **Trees, bushes, rocks and lake plants (`nature/`)** are pack pictures resized (trees 80%, bushes and plants 75%, rocks 55%), placed bottom-centred on a 256 × 300 px transparent canvas, converted to WebP and renamed (`tree-0.webp` …).
 8. No colours, outlines or shapes of the original art were changed.
 
-The pond (`tile-water.webp`) and the big lake (`nature/lake.webp`) are not from the pack: they were drawn for TaskKeep in a matching style.
+The big lake (`nature/lake.webp`) is not from the pack: it was drawn for TaskKeep in a matching style.
 
 ## Advisor portrait
 
@@ -50,6 +50,10 @@ The six villagers (`src/TaskKeep.Web/wwwroot/images/villagers/villagers.png`) ar
 ## Roads
 
 The roads are drawn in code (`src/TaskKeep.Web/Components/RoadLayer.razor`), not taken from the pack. Turned buildings are the pack's pictures, mirrored by the app while it runs. The app also draws every building at a size that fits on its tile.
+
+## Ponds, fishing rods and birds
+
+These are original drawings in code too (`WaterLayer.razor`, `TownLife.razor` and `Birds.razor`).
 
 ## Loading screen
 

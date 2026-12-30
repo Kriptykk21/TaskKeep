@@ -50,6 +50,8 @@ public record ObstacleSnapshot(       // Version 4.
 
 public record RoadSnapshot(int X, int Y);   // Version 15. One road tile.
 
+public record PondSnapshot(int X, int Y);   // Version 18. One pond tile.
+
 public record MarketSnapshot(          // Version 10.
     DateTime? BoughtDay,
     List<int>? Bought,
@@ -98,7 +100,8 @@ public record TownSnapshot(
     DateTime? LastGreeting = null,             // Version 14. The day the advisor last said good morning.
     List<RoadSnapshot>? Roads = null,          // Version 15. The road tiles. Old saves don't have any.
     int RoadLevel = 1,                         // Version 16. How good the roads are (1 to 5).
-    int LandSize = 8)                          // Version 17. How big the land is (8 to 14).
+    int LandSize = 8,                          // Version 17. How big the land is (8 to 14).
+    List<PondSnapshot>? Ponds = null)          // Version 18. The ponds the player has dug.
 {
     // Version 1: first release.
     // Version 2: added photo proof on quests.
@@ -117,5 +120,6 @@ public record TownSnapshot(
     // Version 15: roads, and buildings can be turned around.
     // Version 16: houses with different looks, and roads that get better with the town.
     // Version 17: the land can grow.
-    public const int CurrentVersion = 17;
+    // Version 18: ponds.
+    public const int CurrentVersion = 18;
 }

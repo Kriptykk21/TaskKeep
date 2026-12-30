@@ -12,6 +12,10 @@ public enum DayPhase
 /// <summary>Turns the real clock into a part of the day.</summary>
 public static class DayCycle
 {
+    /// <summary>People swim in the ponds on summer days: June, July and August, from 8:00 to 18:00.</summary>
+    public static bool IsSwimmingTime(DateTime time) =>
+        time.Month is >= 6 and <= 8 && PhaseAt(time) == DayPhase.Day;
+
     public static DayPhase PhaseAt(DateTime time) => time.Hour switch
     {
         < 5 => DayPhase.Night,

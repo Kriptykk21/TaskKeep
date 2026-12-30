@@ -1,5 +1,3 @@
-@using System.Globalization
-@using System.Text
 @using TaskKeep.Core.Map
 @* The roads, drawn as one picture (SVG) over the whole land. It needs no image files:
    every road tile is a dot, and every two neighbours are joined by a thick line. That's why
@@ -13,11 +11,12 @@
 
 @if (Town.Roads.Count > 0)
 {
-    var lines = LinesPath();
-    var squares = SquaresPath();
+    var tiles = Town.Roads.ToHashSet();
+    var lines = TileShapes.Lines(tiles);
+    var squares = TileShapes.Squares(tiles);
 
-    <svg class="town-roads roads-@Town.RoadLevel" viewBox="@ViewBox" aria-hidden="true">
-        <g transform="@Matrix" stroke-linecap="round" stroke-linejoin="round">
+    <svg class="town-roads roads-@Town.RoadLevel" viewBox="@TileShapes.ViewBox(Iso)" aria-hidden="true">
+        <g transform="@TileShapes.Matrix(Iso)" stroke-linecap="round" stroke-linejoin="round">
             @* 1. The dark edge is the same road, only a bit wider *@
             <path class="road-edge" d="@lines" />
             <path class="road-edge" d="@squares" />
@@ -66,7 +65,7 @@
             @* 4. …and a few pebbles *@
             @foreach (var tile in Town.Roads)
             {
-                <use href="#road-pebbles-@(Hash(tile) % 3)" transform="@PebblesAt(tile)" />
+                <use href="#road-pebbles-@(TileShapes.Hash(tile) % 3)" transform="@TileShapes.MoveTo(Iso, tile)" />
             }
         }
 
@@ -94,62 +93,4 @@
     [Parameter, EditorRequired] public Town Town { get; set; } = default!;
     [Parameter, EditorRequired] public IsoLayout Iso { get; set; } = default!;
 
-    private string ViewBox => Text($"0 0 {Iso.SceneWidth} {Iso.SceneHeight}");
-
-    // One step in X goes 256 right and 128 down; one step in Y goes 256 left and 128 down.
-    // The last two numbers are where the middle of tile (0, 0) is.
-    private string Matrix
-    {
-        get
-        {
-            var (x, y) = Iso.TileCenter(new GridPosition(0, 0));
-            return Text($"matrix({IsoLayout.HalfWidth} {IsoLayout.HalfHeight} {-IsoLayout.HalfWidth} {IsoLayout.HalfHeight} {x} {y})");
-        }
-    }
-
-    // A dot for every tile, and a line to the neighbours on two sides
-    // (the other two sides are drawn by those neighbours).
-    private string LinesPath()
-    {
-        var path = new StringBuilder();
-
-        foreach (var (x, y) in Town.Roads)
-        {
-            path.Append(Text($"M{x} {y}h0"));
-            if (Town.HasRoad(new GridPosition(x + 1, y))) path.Append(Text($"M{x} {y}h1"));
-            if (Town.HasRoad(new GridPosition(x, y + 1))) path.Append(Text($"M{x} {y}v1"));
-        }
-
-        return path.ToString();
-    }
-
-    // Four road tiles in a square make a town square: fill the hole in the middle.
-    private string SquaresPath()
-    {
-        var path = new StringBuilder();
-
-        foreach (var (x, y) in Town.Roads)
-        {
-            if (Town.HasRoad(new GridPosition(x + 1, y)) &&
-                Town.HasRoad(new GridPosition(x, y + 1)) &&
-                Town.HasRoad(new GridPosition(x + 1, y + 1)))
-            {
-                path.Append(Text($"M{x} {y}h1v1h-1z"));
-            }
-        }
-
-        return path.ToString();
-    }
-
-    private string PebblesAt(GridPosition tile)
-    {
-        var (x, y) = Iso.TileCenter(tile);
-        return Text($"translate({x} {y})");
-    }
-
-    // A number that looks random but is always the same for a tile, so pebbles don't jump around.
-    private static int Hash(GridPosition p) => (p.X * 7 + p.Y * 13 + p.X * p.Y) % 97;
-
-    // Dots instead of commas in numbers, on every phone.
-    private static string Text(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

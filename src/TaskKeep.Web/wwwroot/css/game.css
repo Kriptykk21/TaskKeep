@@ -2933,11 +2933,19 @@ input {
 .birds {
     position: absolute;
     top: 22%;
-    left: -40%;
+    /* Start: left of the screen, however wide it is (100vw = the width of the screen, 50% = the middle) */
+    left: calc(50% - 50vw - 45%);
     z-index: 42;
     width: 15%;
     pointer-events: none;
-    animation: birds-cross 36s linear 4s infinite backwards;
+    animation: birds-cross 48s linear 4s infinite backwards;
+}
+
+/* The second flock flies the other way, half a round later and a bit lower */
+.birds.to-left {
+    top: 52%;
+    animation-name: birds-cross-back;
+    animation-delay: 27s;
 }
 
 .bird {
@@ -3069,14 +3077,39 @@ input {
     --size: 30%;
 }
 
-/* They need a third of the time to cross; the rest of it they are away */
+/* They need a third of the time to cross the whole screen. After that they are away until the next round. */
 @keyframes birds-cross {
     0% {
         transform: translate(0, 0);
+        visibility: visible;
     }
 
-    35%, 100% {
-        transform: translate(1200%, -90px);
+    35% {
+        transform: translate(calc(100vw + 600%), -90px);
+        visibility: visible;
+    }
+
+    35.01%, 100% {
+        transform: translate(calc(100vw + 600%), -90px);
+        visibility: hidden;
+    }
+}
+
+/* The other way round. scaleX(-1) mirrors the whole flock, so the birds look where they fly. */
+@keyframes birds-cross-back {
+    0% {
+        transform: translate(calc(100vw + 600%), 0) scaleX(-1);
+        visibility: visible;
+    }
+
+    35% {
+        transform: translate(0, -70px) scaleX(-1);
+        visibility: visible;
+    }
+
+    35.01%, 100% {
+        transform: translate(0, -70px) scaleX(-1);
+        visibility: hidden;
     }
 }
 
@@ -3447,6 +3480,229 @@ input {
         stroke: #8a5236;
         stroke-width: 4;
     }
+
+/* ---------- Ponds ---------- */
+/* Drawn by WaterLayer.razor, in the colours of the big lake. The widths are in tiles. */
+
+.town-water {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+    /* From the outside to the inside: sand, dark edge, water, deep water */
+    .water-shore {
+        fill: #cdbb74;
+        stroke: #cdbb74;
+        stroke-width: .86;
+    }
+
+    .water-edge {
+        fill: #5b4326;
+        stroke: #5b4326;
+        stroke-width: .76;
+    }
+
+    .water-blue {
+        fill: #00b0ff;
+        stroke: #00b0ff;
+        stroke-width: .7;
+    }
+
+    .water-deep {
+        fill: #0a9fea;
+        stroke: #0a9fea;
+        stroke-width: .42;
+    }
+
+.water-wave {
+    fill: none;
+    stroke: #c9efff;
+    stroke-width: 5;
+    stroke-linecap: round;
+    animation: water-wave 5s ease-in-out infinite;
+}
+
+@keyframes water-wave {
+    0%, 100% {
+        opacity: .25;
+        transform: translateX(-6px);
+    }
+
+    50% {
+        opacity: .95;
+        transform: translateX(6px);
+    }
+}
+
+.water-lily path {
+    fill: #6fa544;
+    stroke: #3f6a2a;
+    stroke-width: 4;
+    stroke-linejoin: round;
+}
+
+.water-lily circle {
+    fill: #f6b9d3;
+    stroke: #a8547b;
+    stroke-width: 3;
+}
+
+.build-pond {
+    width: 60px;
+}
+
+    .build-pond path:first-child {
+        fill: #00b0ff;
+        stroke: #5b4326;
+        stroke-width: 3;
+    }
+
+    .build-pond .water-wave {
+        stroke-width: 2.4;
+        animation: none;
+    }
+
+/* Fishing. The rod is wider than the villager; its corner is at the villager's hand. */
+.fishing-rod {
+    position: absolute;
+    left: 58%;
+    top: -22%;
+    width: 171%;
+    overflow: visible;
+}
+
+.villager.left .fishing-rod {
+    left: auto;
+    right: 58%;
+    transform: scaleX(-1);
+}
+
+.rod {
+    fill: none;
+    stroke: #6b3f22;
+    stroke-width: 9;
+    stroke-linecap: round;
+}
+
+.rod-line {
+    fill: none;
+    stroke: #fffaf0;
+    stroke-width: 3;
+}
+
+.rod-ring {
+    fill: none;
+    stroke: #dff6ff;
+    stroke-width: 4;
+}
+
+.rod-white {
+    fill: #fffaf0;
+    stroke: #3a2438;
+    stroke-width: 3;
+}
+
+.rod-red {
+    fill: #d6402f;
+}
+
+.rod-float {
+    animation: float-bob 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes float-bob {
+    from {
+        transform: translateY(-4px);
+    }
+
+    to {
+        transform: translateY(6px);
+    }
+}
+
+/* Caught one! It jumps up over the villager's head. */
+.caught-fish {
+    position: absolute;
+    left: 5%;
+    top: -38%;
+    width: 90%;
+    overflow: visible;
+    fill: #f0a23c;
+    stroke: #3a2438;
+    stroke-width: 3;
+    stroke-linejoin: round;
+    animation: fish-jump 2.4s ease-out both;
+}
+
+    .caught-fish circle {
+        fill: #3a2438;
+        stroke: none;
+    }
+
+@keyframes fish-jump {
+    0% {
+        opacity: 0;
+        transform: translateY(60%) rotate(-30deg);
+    }
+
+    25% {
+        opacity: 1;
+        transform: translateY(-25%) rotate(-12deg);
+    }
+
+    40%, 80% {
+        opacity: 1;
+        transform: translateY(0) rotate(0);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(-20%);
+    }
+}
+
+/* Swimming: only head and shoulders look out of the water */
+.villager.swimming .villager-body {
+    clip-path: inset(0 0 52% 0);
+    animation: swim-bob 1.5s ease-in-out infinite alternate;
+}
+
+/* The shadow becomes a ring in the water */
+.villager.swimming::before {
+    left: -8%;
+    bottom: 8%;
+    width: 116%;
+    height: 21%;
+    background: rgba(201, 239, 255, .45);
+    border: 1px solid #e6f8ff;
+}
+
+@keyframes swim-bob {
+    from {
+        transform: translateY(32%) scaleX(var(--look-at, 1));
+    }
+
+    to {
+        transform: translateY(37%) scaleX(var(--look-at, 1));
+    }
+}
+
+.villager.left {
+    --look-at: -1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .water-wave,
+    .rod-float,
+    .caught-fish,
+    .villager.swimming .villager-body {
+        animation: none;
+    }
+}
 
 /* The little picture in the Build menu */
 .build-road {

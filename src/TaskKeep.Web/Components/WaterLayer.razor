@@ -1,0 +1,44 @@
+@using TaskKeep.Core.Map
+@* The ponds, drawn like the roads as one picture (see TileShapes): ponds next to each other
+   become a lake by themselves. The little pond that is always on the land is drawn here too. *@
+
+@{
+    var water = Town.Map.AllPositions().Where(Town.IsWater).ToHashSet();
+    var lines = TileShapes.Lines(water);
+    var squares = TileShapes.Squares(water);
+}
+
+<svg class="town-water" viewBox="@TileShapes.ViewBox(Iso)" aria-hidden="true">
+    <g transform="@TileShapes.Matrix(Iso)" stroke-linecap="round" stroke-linejoin="round">
+        <path class="water-shore" d="@lines" />
+        <path class="water-shore" d="@squares" />
+        <path class="water-edge" d="@lines" />
+        <path class="water-edge" d="@squares" />
+        <path class="water-blue" d="@lines" />
+        <path class="water-blue" d="@squares" />
+        <path class="water-deep" d="@lines" />
+        <path class="water-deep" d="@squares" />
+    </g>
+
+    @* Little waves, and water lilies on some tiles *@
+    @foreach (var tile in water)
+    {
+        <g transform="@TileShapes.MoveTo(Iso, tile)">
+            <path class="water-wave" style="animation-delay: -@(TileShapes.Hash(tile) % 5)s"
+                  d="@(TileShapes.Hash(tile) % 2 == 0 ? "M-70 -14q14 -9 28 0t28 0M20 26q12 -8 24 0t24 0" : "M-30 28q14 -9 28 0t28 0M10 -30q12 -8 24 0t24 0")" />
+
+            @if (TileShapes.Hash(tile) % 3 == 1)
+            {
+                <g class="water-lily">
+                    <path d="M84 6a24 13 0 1 1 -14 -11l-10 11z" />
+                    <circle cx="52" cy="2" r="6" />
+                </g>
+            }
+        </g>
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public Town Town { get; set; } = default!;
+    [Parameter, EditorRequired] public IsoLayout Iso { get; set; } = default!;
+}

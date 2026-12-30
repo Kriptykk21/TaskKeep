@@ -16,6 +16,9 @@ public class Town
     // What one road tile costs. Removing it gives all of it back.
     public const int RoadCost = 5;
 
+    // What one pond tile costs. Filling it up again gives all of it back.
+    public const int PondCost = 10;
+
     // Better roads need at least this many buildings (houses don't count).
     public const int BuildingsForBetterRoads = 3;
 
@@ -24,6 +27,7 @@ public class Town
     private readonly List<Building> _buildings = new();
     private readonly List<Obstacle> _obstacles = new();
     private readonly HashSet<GridPosition> _roads = new();
+    private readonly HashSet<GridPosition> _ponds = new();
     private readonly List<Habit> _habits = new();
     private readonly HashSet<Perk> _perks = new();
     private readonly HashSet<Achievement> _claimed = new();
@@ -45,6 +49,7 @@ public class Town
     public IReadOnlyList<Building> Buildings => _buildings;
     public IReadOnlyList<Obstacle> Obstacles => _obstacles;
     public IReadOnlyCollection<GridPosition> Roads => _roads;
+    public IReadOnlyCollection<GridPosition> Ponds => _ponds;
     public IReadOnlyList<Habit> Habits => _habits;
     public IReadOnlyCollection<Perk> Perks => _perks;
     public IReadOnlyCollection<Achievement> Claimed => _claimed;
@@ -265,12 +270,13 @@ public class Town
 
     // ---------- Buildings: placing ----------
 
-    // True if a building may stand here: on the map, not water, no building, no tree/bush/rock and no road.
+    // True if a building may stand here: on the map, not water, no building, no tree/bush/rock, no road and no pond.
     public bool CanPlaceAt(GridPosition position) =>
         Map.IsBuildableGround(position) &&
         BuildingAt(position) is null &&
         ObstacleAt(position) is null &&
-        !HasRoad(position);
+        !HasRoad(position) &&
+        !HasPond(position);
 
     // Every free tile, e.g. to light them up in placement mode.
     public IEnumerable<GridPosition> FreePositions() => Map.AllPositions().Where(CanPlaceAt);
@@ -429,6 +435,43 @@ public class Town
         }
 
         Gold += RoadCost;
+    }
+
+    // ---------- Ponds ----------
+
+    // A pond the player has dug. The little pond that is always there doesn't count: it can't be removed.
+    public bool HasPond(GridPosition position) => _ponds.Contains(position);
+
+    // Any water: the player's ponds and the one that was always there.
+    public bool IsWater(GridPosition position) =>
+        HasPond(position) || (Map.IsInside(position) && Map.TerrainAt(position) == Terrain.Water);
+
+    // Pays the gold and digs a pond on a free tile. Ponds next to each other become a lake.
+    public void BuildPond(GridPosition position)
+    {
+        if (!CanPlaceAt(position))
+        {
+            throw new InvalidOperationException("You can't dig a pond there. Pick a free grass tile.");
+        }
+
+        if (Gold < PondCost)
+        {
+            throw new InvalidOperationException($"Not enough gold: a pond tile costs {PondCost}, you have {Gold}.");
+        }
+
+        Gold -= PondCost;
+        _ponds.Add(position);
+    }
+
+    // Fills a pond tile up again and gives its gold back.
+    public void RemovePond(GridPosition position)
+    {
+        if (!_ponds.Remove(position))
+        {
+            throw new InvalidOperationException("There is no pond of yours on this tile.");
+        }
+
+        Gold += PondCost;
     }
 
     // True if the building isn't maxed and the town has enough gold.
@@ -899,7 +942,8 @@ public class Town
         LastGreeting,
         _roads.Select(r => new RoadSnapshot(r.X, r.Y)).ToList(),
         RoadLevel,
-        Map.Size);
+        Map.Size,
+        _ponds.Select(p => new PondSnapshot(p.X, p.Y)).ToList());
 
     // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
@@ -991,13 +1035,22 @@ public class Town
             }
         }
 
-        // Roads come last: broken data (off the map, or under a building or tree) is skipped.
+        // Roads and ponds come last: broken data (off the map, or under a building or tree) is skipped.
         foreach (var road in data.Roads ?? new List<RoadSnapshot>())
         {
             var position = new GridPosition(road.X, road.Y);
             if (town.CanPlaceAt(position))
             {
                 town._roads.Add(position);
+            }
+        }
+
+        foreach (var pond in data.Ponds ?? new List<PondSnapshot>())
+        {
+            var position = new GridPosition(pond.X, pond.Y);
+            if (town.CanPlaceAt(position))
+            {
+                town._ponds.Add(position);
             }
         }
 

@@ -77,6 +77,7 @@
                    PopId="popId"
                    PopKey="popKey"
                    Hour="Hour"
+                   Month="Month"
                    Placing="IsPlacing"
                    GhostType="GhostTypeFor(town)"
                    GhostLevel="GhostLevelFor(town)"
@@ -87,6 +88,7 @@
                    OnGhostMoved="p => ghostTile = p"
                    OnTileSelected="PlaceOnTile"
                    RoadMode="roadTool"
+                   PaintsPonds="paintsPonds"
                    OnRoadTile="PaintRoad"
                    OnRoadDone="FinishRoad" />
 
@@ -179,7 +181,8 @@
         {
             <BuildMenu Town="town"
                        OnPick="PickBuilding"
-                       OnRoads="StartRoads"
+                       OnRoads="() => StartPainting(ponds: false)"
+                       OnPonds="() => StartPainting(ponds: true)"
                        OnMoreLand="ExtendLand"
                        OnClose="() => buildMenuOpen = false" />
         }
@@ -238,7 +241,9 @@
 
 @code {
     // Only for testing and screenshots: open the town with ?hour=22 to see it at night.
+    // ?month=7 shows what the villagers do in summer. Both together: ?hour=12&month=7
     [SupplyParameterFromQuery] public int? Hour { get; set; }
+    [SupplyParameterFromQuery] public int? Month { get; set; }
 
     // The message bar. It hides itself after a few seconds (see TimedMessage).
     // "message" stays a normal-looking variable, so the rest of the page didn't need to change.
@@ -277,6 +282,7 @@
 
     // Road mode: building or removing roads, or null.
     private RoadTool? roadTool;
+    private bool paintsPonds;   // the same, but with ponds instead of roads
 
     // ---------- Juice: sounds, bouncing buildings, floating gold ----------
     private bool muted;
@@ -604,10 +610,11 @@
     private bool roadStroke;      // true while a finger is drawing
     private string? roadProblem;  // e.g. "Not enough gold"
 
-    // Called by the Build menu.
-    private void StartRoads()
+    // Called by the Build menu. Ponds are painted just like roads.
+    private void StartPainting(bool ponds)
     {
         buildMenuOpen = false;
+        paintsPonds = ponds;
         message = null;
         roadProblem = null;
         roadTool = RoadTool.Build;
@@ -627,8 +634,10 @@
     private string RoadText(Town town) =>
         roadProblem ??
         (roadTool == RoadTool.Remove
-            ? $"Tap a road to remove it (+{Town.RoadCost} gold)"
-            : $"Draw a road ({Town.RoadCost} gold per tile)");
+            ? $"Tap a {(paintsPonds ? "pond" : "road")} to remove it (+{PaintCost} gold)"
+            : $"Draw a {(paintsPonds ? "pond" : "road")} ({PaintCost} gold per tile)");
+
+    private int PaintCost => paintsPonds ? Town.PondCost : Town.RoadCost;
 
     // Called for every tile the finger passes over. Tiles where nothing can be done are just skipped,
     // so you can draw past a tree or across an old road.
@@ -643,24 +652,26 @@
             roadProblem = null;
         }
 
-        if (roadTool == RoadTool.Remove && town.HasRoad(tile))
+        if (roadTool == RoadTool.Remove && (paintsPonds ? town.HasPond(tile) : town.HasRoad(tile)))
         {
-            town.RemoveRoad(tile);
+            if (paintsPonds) town.RemovePond(tile);
+            else town.RemoveRoad(tile);
         }
         else if (roadTool == RoadTool.Build && town.CanPlaceAt(tile))
         {
-            if (town.Gold < Town.RoadCost)
+            if (town.Gold < PaintCost)
             {
                 // Say it once per stroke, not for every tile.
                 if (roadProblem is null)
                 {
-                    roadProblem = "Not enough gold for more road";
+                    roadProblem = paintsPonds ? "Not enough gold for a bigger pond" : "Not enough gold for more road";
                     await Oops();
                 }
                 return;
             }
 
-            town.BuildRoad(tile);
+            if (paintsPonds) town.BuildPond(tile);
+            else town.BuildRoad(tile);
         }
         else
         {

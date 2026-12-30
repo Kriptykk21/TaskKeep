@@ -10,10 +10,35 @@
 @* Villagers. They sit between the buildings: the z-index says who stands in front. *@
 @foreach (var villager in folk.Villagers)
 {
-    <div @key="villager.Id" class="villager @(villager.IsWalking ? "walking" : "") @(villager.FacesLeft ? "left" : "")"
+    <div @key="villager.Id" class="villager @(villager.IsWalking ? "walking" : "") @(villager.FacesLeft ? "left" : "") @(IsInWater(villager) ? "swimming" : "")"
          style="@Iso.VillagerStyle(villager.Position) z-index: @DepthOf(villager); --look: @villager.Look;"
          aria-hidden="true">
         <div class="villager-body"></div>
+
+        @if (villager.FishingSpot is GridPosition spot)
+        {
+            @* The rod. The float swims lower on the screen when the water is in front of the villager. *@
+            var isInFront = IsoLayout.Depth(spot) > IsoLayout.Depth(villager.Position);
+
+            <svg class="fishing-rod" viewBox="0 0 240 320">
+                <path class="rod" d="M12 158L136 44" />
+                <path class="rod-line" d="@(isInFront ? "M136 44Q190 120 196 252" : "M136 44Q178 60 190 118")" />
+                <g transform="@(isInFront ? "translate(196 256)" : "translate(190 122)")">
+                    <g class="rod-float">
+                        <ellipse class="rod-ring" cx="0" cy="6" rx="24" ry="10" />
+                        <circle class="rod-white" r="11" />
+                        <path class="rod-red" d="M-11 0a11 11 0 0 1 22 0z" />
+                    </g>
+                </g>
+            </svg>
+        }
+        else if (villager.Activity == VillagerActivity.Caught)
+        {
+            <svg class="caught-fish" viewBox="0 0 60 40">
+                <path d="M40 20C32 6 14 6 5 20C14 34 32 34 40 20L55 8C52 16 52 24 55 32Z" />
+                <circle cx="15" cy="18" r="2.6" />
+            </svg>
+        }
     </div>
 }
 
@@ -56,7 +81,7 @@
 }
 else
 {
-    @* A small flock flies over now and then *@
+    @* Small flocks fly over now and then *@
     <Birds />
 }
 
@@ -73,18 +98,36 @@ else
     // Pretend it's this hour (0–23), to look at the night during the day: open the town with ?hour=22
     [Parameter] public int? Hour { get; set; }
 
+    // …or this month (1–12), to look at the summer in winter: ?month=7
+    [Parameter] public int? Month { get; set; }
+
     private readonly Townsfolk folk = new();
     private PeriodicTimer? timer;
 
-    private DayPhase Phase => DayCycle.PhaseAt(
-        Hour is int hour ? Town.Now.Date.AddHours(Math.Clamp(hour, 0, 23)) : Town.Now);
+    // The town's clock, or the pretended one.
+    private DateTime Now
+    {
+        get
+        {
+            var now = Town.Now;
+            return new DateTime(now.Year, Math.Clamp(Month ?? now.Month, 1, 12), 1)
+                .AddHours(Math.Clamp(Hour ?? now.Hour, 0, 23));
+        }
+    }
+
+    private DayPhase Phase => DayCycle.PhaseAt(Now);
+
+    // Walking into the water takes one step. They are only "in" it when they were there before, too.
+    private bool IsInWater(Villager villager) =>
+        villager.Activity == VillagerActivity.Swimming &&
+        Town.IsWater(villager.Position) && Town.IsWater(villager.Previous);
 
     protected override void OnInitialized()
     {
         // A few steps before the first picture, so the town isn't empty when you open it.
         for (int i = 0; i < Townsfolk.MaxVillagers + 4; i++)
         {
-            folk.Step(Town, Phase);
+            folk.Step(Town, Phase, DayCycle.IsSwimmingTime(Now));
         }
 
         _ = LiveAsync();
@@ -98,7 +141,7 @@ else
         {
             while (await timer.WaitForNextTickAsync())
             {
-                folk.Step(Town, Phase);
+                folk.Step(Town, Phase, DayCycle.IsSwimmingTime(Now));
                 await InvokeAsync(StateHasChanged);
             }
         }

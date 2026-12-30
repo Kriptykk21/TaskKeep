@@ -12,19 +12,8 @@
         @* 2. A soft lighter diamond that shows where your land is. *@
         <div class="town-land" style="@iso.LandStyle"></div>
 
-        @* 3. Water tiles (the pond). Grass needs no pictures: the background pattern is the grass. *@
-        @foreach (var position in WaterTiles)
-        {
-            @if (waterMissing)
-            {
-                <div class="tile-fallback water" style="@iso.TileFaceStyle(position)"></div>
-            }
-            else
-            {
-                <img class="town-tile" src="images/buildings/tile-water.webp" style="@iso.TileStyle(position)"
-                     alt="" @onerror="() => waterMissing = true" />
-            }
-        }
+        @* 3. The ponds. Grass needs no pictures: the background pattern is the grass. *@
+        <WaterLayer Town="Town" Iso="iso" />
 
         @* The roads: flat on the ground, so everything else is drawn over them. *@
         <RoadLayer Town="Town" Iso="iso" />
@@ -82,7 +71,7 @@
         </div>
 
         @* 6. Villagers, smoke, birds, and day and night. *@
-        <TownLife Town="Town" Iso="iso" HiddenId="MovingId" Hour="Hour" />
+        <TownLife Town="Town" Iso="iso" HiddenId="MovingId" Hour="Hour" Month="Month" />
 
         @if (Placing)
         {
@@ -126,8 +115,8 @@
         }
         else if (RoadMode == RoadTool.Remove)
         {
-            @* …or, when removing, the roads glow red. *@
-            @foreach (var position in Town.Roads)
+            @* …or, when removing, the roads (or ponds) glow red. *@
+            @foreach (var position in PaintsPonds ? Town.Ponds : Town.Roads)
             {
                 <div class="tile-free tile-remove" style="@iso.TileFaceStyle(position)"></div>
             }
@@ -223,6 +212,7 @@
 
     // Pretend it's this hour, to test day and night (see TownLife).
     [Parameter] public int? Hour { get; set; }
+    [Parameter] public int? Month { get; set; }
 
     // ---------- Placement mode ----------
     [Parameter] public bool Placing { get; set; }
@@ -247,6 +237,9 @@
     // Building or removing roads, or null when not working on roads.
     [Parameter] public RoadTool? RoadMode { get; set; }
 
+    // Ponds are painted in exactly the same way as roads.
+    [Parameter] public bool PaintsPonds { get; set; }
+
     // Called for every tile the finger or mouse passes over, and once when it is lifted.
     [Parameter] public EventCallback<GridPosition> OnRoadTile { get; set; }
     [Parameter] public EventCallback OnRoadDone { get; set; }
@@ -268,9 +261,6 @@
 
     private IEnumerable<GridPosition> TilesBackToFront =>
         Town.Map.AllPositions().OrderBy(IsoLayout.Depth);
-
-    private IEnumerable<GridPosition> WaterTiles =>
-        Town.Map.AllPositions().Where(p => Town.Map.TerrainAt(p) == Terrain.Water);
 
     // ---------- Camera (dragging and zooming the town) ----------
     // The camera itself lives in taskkeep.js; here we only connect it once the town is on screen.
@@ -482,7 +472,6 @@
         (MovingId is Guid id && Town.GetBuilding(id).Position == tile);
 
     // ---------- Pictures ----------
-    private bool waterMissing;
     private bool ghostMissing;
     private readonly HashSet<Guid> missingImages = new();
 }
