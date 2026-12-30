@@ -3481,6 +3481,264 @@ input {
         stroke-width: 4;
     }
 
+/* The sign stays on one line, even next to a lot of gold on a small phone */
+.board-sign {
+    white-space: nowrap;
+    font-size: clamp(16px, 5vw, 22px);
+}
+
+@media (max-width: 420px) {
+    .board-sign {
+        padding-left: 12px;
+        padding-right: 12px;
+        letter-spacing: 0;
+    }
+}
+
+/* ---------- The Bank ---------- */
+
+.vault {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+    .vault li {
+        display: grid;
+        grid-template-columns: 66px 1fr auto;
+        align-items: center;
+        gap: 8px;
+        min-height: 34px;
+        border-bottom: 1px solid var(--parchment-dark);
+    }
+
+    .vault li.locked {
+        color: var(--ink-soft);
+        font-size: 13px;
+    }
+
+.vault-size {
+    font-weight: 700;
+}
+
+.vault-coins {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.vault-coin {
+    width: 17px;
+    height: 17px;
+    border: 2px dashed #b99d6c;
+    border-radius: 50%;
+}
+
+    .vault-coin.full {
+        background: radial-gradient(circle at 35% 30%, #ffe08a, #e0a52f 70%);
+        border: 2px solid #8a5a1c;
+    }
+
+.vault-count {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.limit-saved {
+    font-weight: 700;
+    color: var(--gold-light);
+}
+
+/* ---------- Steps of a quest, and the days of a habit ---------- */
+
+.steps-count {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #4f6b28;
+}
+
+.quest-steps {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-align: left;
+}
+
+.quest-step {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 36px;
+    padding: 4px 2px;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.25;
+    text-align: left;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+    background: none;
+    border: none;
+    border-bottom: 1px dashed rgba(90, 60, 30, .3);
+    cursor: pointer;
+}
+
+.quest-steps li:last-child .quest-step {
+    border-bottom: none;
+}
+
+.step-box {
+    flex: 0 0 20px;
+    height: 20px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 17px;
+    text-align: center;
+    color: #fffaf0;
+    background: #fffaf0;
+    border: 2px solid #8a6a44;
+    border-radius: 5px;
+}
+
+.quest-step.ticked span:last-child {
+    text-decoration: line-through;
+    opacity: .65;
+}
+
+/* A long poster with many steps doesn't stretch the short one next to it */
+.board-grid {
+    align-items: start;
+}
+
+    .quest-step.ticked .step-box {
+        background: #5d8a3a;
+        border-color: #4f6b28;
+    }
+
+/* All steps ticked: the Done button glows */
+.notice-actions .complete.ready {
+    box-shadow: 0 0 0 3px var(--gold), 0 0 12px var(--gold-light);
+}
+
+.notice-links {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+}
+
+.notice-small {
+    min-height: 32px;
+    font-size: 12px;
+}
+
+.step-add {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+}
+
+    .step-add input {
+        flex: 1 1 0;
+        min-width: 0;
+        margin: 0;
+    }
+
+    .step-add button {
+        flex: 0 0 auto;
+        min-height: 40px;
+        padding: 0 14px;
+        font: inherit;
+        font-weight: 700;
+        color: var(--ink);
+        background: var(--parchment-dark);
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+.notice .step-add input {
+    padding: 6px 8px;
+    font-size: 16px;   /* smaller than 16px makes an iPhone zoom in */
+}
+
+.notice .step-add button {
+    padding: 0 10px;
+    font-size: 13px;
+}
+
+/* The steps in the "new quest" form */
+.new-steps {
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+}
+
+    .new-steps li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 2px 4px 2px 12px;
+        margin-bottom: 4px;
+        overflow-wrap: anywhere;
+        background: #fffaf0;
+        border: 1px solid var(--parchment-dark);
+        border-radius: 8px;
+    }
+
+.day-choices {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+}
+
+.day-choice {
+    min-height: 44px;
+    padding: 0;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    background: #fffaf0;
+    border: 2px solid var(--parchment-dark);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+    .day-choice.selected {
+        color: #fffaf0;
+        background: #5d8a3a;
+        border-color: #4f6b28;
+    }
+
+.label-hint {
+    font-weight: 400;
+    color: var(--ink-soft);
+}
+
+.form-note {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: var(--ink-soft);
+}
+
+.habit-rest {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink-soft);
+}
+
+.notice.habit.rest-day {
+    opacity: .8;
+}
+
+.focus-clock .quest-steps {
+    max-width: 320px;
+    margin: 4px auto 10px;
+}
+
 /* The groups of achievements in the Chronicle */
 .achievement-group {
     margin: 18px 0 8px;

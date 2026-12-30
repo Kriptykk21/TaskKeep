@@ -24,6 +24,12 @@
     <h3 class="notice-title">@Quest.Title</h3>
     <p class="notice-reward">@RewardText</p>
 
+    @if (Quest.IsActive && Quest.HasSteps)
+    {
+        <p class="steps-count">@(Quest.AllStepsDone ? "All steps done!" : $"{Quest.StepsDone} of {Quest.Steps.Count} steps")</p>
+        <QuestSteps Quest="Quest" OnToggle="i => OnToggleStep.InvokeAsync((Quest, i))" />
+    }
+
     @* The wax seal shows the size: S, M or B *@
     <span class="seal seal-@Quest.Size.ToString().ToLowerInvariant()" title="@Quest.Size quest">
         @(Quest.Size.ToString()[0])
@@ -45,7 +51,7 @@
             </label>
             <InputFile id="@($"photo-{Quest.Id}")" class="hidden-input" accept="image/*" OnChange="HandlePhoto" />
 
-            <button type="button" class="complete" disabled="@processing"
+            <button type="button" class="complete @(Quest.AllStepsDone ? "ready" : "")" disabled="@processing"
                     @onclick="() => OnComplete.InvokeAsync(new QuestCompletion(Quest, null))">
                 Done
             </button>
@@ -58,6 +64,38 @@
                 </button>
             }
         </div>
+    }
+
+    @* Small things at the bottom: add a step, or take the poster down *@
+    @if (Quest.IsActive && !processing)
+    {
+        @if (addingStep)
+        {
+            <div class="step-add">
+                <input @bind="stepTitle" @bind:event="oninput" @onkeydown="StepKey" placeholder="Next step" maxlength="40"
+                       aria-label="New step" enterkeyhint="done" />
+                <button type="button" @onclick="AddStep">Add</button>
+            </div>
+            <button type="button" class="link-button notice-small" @onclick="() => addingStep = false">Close</button>
+        }
+        else if (confirmRemove)
+        {
+            <div class="habit-remove-confirm">
+                <span>Take it down?</span>
+                <button type="button" class="link-button" @onclick="() => OnRemove.InvokeAsync(Quest)">Yes</button>
+                <button type="button" class="link-button" @onclick="() => confirmRemove = false">No</button>
+            </div>
+        }
+        else
+        {
+            <div class="notice-links">
+                @if (Quest.Steps.Count < Quest.MaxSteps)
+                {
+                    <button type="button" class="link-button notice-small" @onclick="() => addingStep = true">+ Step</button>
+                }
+                <button type="button" class="link-button notice-small" @onclick="() => confirmRemove = true">Remove</button>
+            </div>
+        }
     }
 
     @if (Quest.HasProof)
@@ -82,6 +120,38 @@
 
     // The page listens to this. It says how the quest was completed.
     [Parameter] public EventCallback<QuestCompletion> OnComplete { get; set; }
+
+    // Steps: tick one (its number), or add a new one (its name).
+    [Parameter] public EventCallback<(Quest Quest, int Step)> OnToggleStep { get; set; }
+    [Parameter] public EventCallback<(Quest Quest, string Title)> OnAddStep { get; set; }
+
+    // Takes the poster down for good.
+    [Parameter] public EventCallback<Quest> OnRemove { get; set; }
+
+    private bool addingStep;
+    private string stepTitle = "";
+    private bool confirmRemove;
+
+    // The field stays open, so you can add the next step right away.
+    private async Task AddStep()
+    {
+        if (string.IsNullOrWhiteSpace(stepTitle))
+        {
+            return;
+        }
+
+        await OnAddStep.InvokeAsync((Quest, stepTitle));
+        stepTitle = "";
+        addingStep = Quest.Steps.Count < Quest.MaxSteps;
+    }
+
+    private async Task StepKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await AddStep();
+        }
+    }
 
     private bool processing;
     private string? photoError;

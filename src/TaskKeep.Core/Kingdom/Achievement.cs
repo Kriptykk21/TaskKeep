@@ -15,7 +15,7 @@ public enum Achievement
     Brave,          // complete 10 Big quests
     TamerOfTheWild, // clear all the wild land
     Legendary,      // complete 100 quests
-    Magnificent,    // own every building type at level 5
+    Magnificent,    // have 6 kinds of buildings at level 5
     Focused,        // finish 10 Pomodoro rounds
 
     // New ones are always added at the end, because saves store these as numbers.
@@ -59,7 +59,7 @@ public static class Achievements
         Achievement.Brave => 10,
         Achievement.TamerOfTheWild => 1,   // 1 = "the land is clear"
         Achievement.Legendary => 100,
-        Achievement.Magnificent => Building.TypesWithLevels.Count(), // every building with levels at level 5
+        Achievement.Magnificent => 6,      // kinds of buildings at level 5
         Achievement.Focused => 10,
         Achievement.Neighbourly => 5,
         Achievement.Pathfinder => 20,

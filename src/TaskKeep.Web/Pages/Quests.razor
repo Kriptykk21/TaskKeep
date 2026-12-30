@@ -26,7 +26,13 @@
         <div class="board-limits">
             @foreach (var size in Enum.GetValues<QuestSize>())
             {
-                <span class="limit-tag">@size: @town.RemainingRewardsToday(size)/@town.DailyLimitFor(size) left</span>
+                <span class="limit-tag">
+                    @size: @town.RemainingRewardsToday(size)/@town.DailyLimitFor(size) left
+                    @if (town.SavedRewards(size) > 0)
+                    {
+                        <span class="limit-saved" title="Saved in your Bank for busy days">+@town.SavedRewards(size) 🏦</span>
+                    }
+                </span>
             }
         </div>
 
@@ -40,20 +46,22 @@
             <p class="board-toast error-toast">@saveError</p>
         }
 
-        @* Daily habits from the Tavern *@
+        @* Habits from the Tavern: first the ones for today, then the ones with a rest day *@
         @if (town.HabitSlots > 0 || town.Habits.Any())
         {
             <h2 class="board-heading">
-                Daily habits
+                Habits
                 <span class="board-heading-sub">@town.Habits.Count of @town.HabitSlots (from your Tavern)</span>
             </h2>
             <div class="board-grid">
-                @foreach (var habit in town.Habits)
+                @foreach (var habit in town.Habits.OrderByDescending(h => town.IsHabitPlannedToday(h.Id)))
                 {
                     <HabitCard @key="habit.Id"
                                Habit="habit"
                                DoneToday="town.IsHabitDoneToday(habit.Id)"
                                Streak="town.HabitStreak(habit.Id)"
+                               PlannedToday="town.IsHabitPlannedToday(habit.Id)"
+                               Today="town.Now.Date"
                                OnComplete="h => CompleteHabit(h.Id)"
                                OnRemove="h => RemoveHabit(h.Id)"
                                OnFocus="FocusOnHabit" />
@@ -61,7 +69,7 @@
 
                 @if (!town.Habits.Any())
                 {
-                    <p class="board-hint">Post a quest and choose "Every day" to make it a habit.</p>
+                    <p class="board-hint">Post a quest and choose "Habit" to make it come back.</p>
                 }
             </div>
 
@@ -73,7 +81,10 @@
             @foreach (var quest in town.ActiveQuests)
             {
                 <QuestCard @key="quest.Id" Quest="quest" Now="town.Now" OnComplete="CompleteQuest"
-                           OnFocus="FocusOnQuest" />
+                           OnFocus="FocusOnQuest"
+                           OnToggleStep="s => ToggleStep(s.Quest, s.Step)"
+                           OnAddStep="s => AddStep(s.Quest, s.Title)"
+                           OnRemove="RemoveQuest" />
             }
 
             <button type="button" class="notice notice-new" @onclick="OpenForm">
@@ -121,7 +132,7 @@
             <input id="quest-title" @bind="newTitle" @bind:event="oninput"
                    placeholder="e.g. Learn C# for 1 hour" maxlength="60" />
 
-            @* Once (a normal quest) or every day (a habit, needs a Tavern) *@
+            @* Once (a normal quest) or again and again (a habit, needs a Tavern) *@
             <span class="label">How often?</span>
             <div class="choices">
                 <button type="button" class="choice @(!repeatDaily ? "selected" : "")" @onclick="() => repeatDaily = false">
@@ -130,10 +141,27 @@
                 </button>
                 <button type="button" class="choice @(repeatDaily ? "selected" : "")"
                         disabled="@(!town.CanAddHabit)" @onclick="() => repeatDaily = true">
-                    <span>🔁 Every day</span>
+                    <span>🔁 Habit</span>
                     <span class="choice-sub">@HabitHint(town)</span>
                 </button>
             </div>
+
+            @* The days of a habit *@
+            @if (repeatDaily)
+            {
+                <span class="label">On which days? <span class="label-hint">@(newDays == WeekDays.None ? "Choose at least one" : DaysText.For(newDays))</span></span>
+                <div class="day-choices">
+                    @foreach (var day in WeekDaysExtensions.InOrder)
+                    {
+                        <button type="button" class="day-choice @(newDays.HasFlag(day) ? "selected" : "")"
+                                aria-pressed="@(newDays.HasFlag(day) ? "true" : "false")" aria-label="@day"
+                                @onclick="() => newDays ^= day">
+                            @DaysText.Short(day)
+                        </button>
+                    }
+                </div>
+                <p class="form-note">On the other days you rest. That never breaks your streak.</p>
+            }
 
             <span class="label">Size</span>
             <div class="choices">
@@ -143,10 +171,38 @@
                             class="choice @(size == newSize ? "selected" : "")"
                             @onclick="() => newSize = size">
                         <span>@size</span>
-                        <span class="choice-sub">@town.RemainingRewardsToday(size) left today</span>
+                        <span class="choice-sub">@LeftText(town, size)</span>
                     </button>
                 }
             </div>
+
+            @* Optional steps (only for one-time quests) *@
+            @if (!repeatDaily)
+            {
+                <span class="label">Steps (optional)</span>
+
+                @if (newSteps.Count > 0)
+                {
+                    <ul class="new-steps">
+                        @foreach (var step in newSteps)
+                        {
+                            <li>
+                                <span>@step</span>
+                                <button type="button" class="link-button" aria-label="Remove step @step" @onclick="() => newSteps.Remove(step)">✕</button>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @if (newSteps.Count < Quest.MaxSteps)
+                {
+                    <div class="step-add">
+                        <input @bind="newStep" @bind:event="oninput" @onkeydown="NewStepKey" maxlength="40" aria-label="New step"
+                               placeholder="@(newSteps.Count == 0 ? "e.g. Kitchen" : "Next step")" enterkeyhint="done" />
+                        <button type="button" @onclick="AddNewStep">Add</button>
+                    </div>
+                }
+            }
 
             @* Optional time limit (only for one-time quests) *@
             @if (!repeatDaily)
@@ -260,8 +316,57 @@
     private string? saveError;
     private bool formOpen;
 
-    // true = post it as a daily habit instead of a one-time quest.
+    // true = post it as a habit instead of a one-time quest, on these days.
     private bool repeatDaily;
+    private WeekDays newDays = WeekDays.All;
+
+    // The steps of the new quest, and the text of the one being typed.
+    private readonly List<string> newSteps = new();
+    private string newStep = "";
+
+    private void AddNewStep()
+    {
+        string step = newStep.Trim();
+        if (step.Length > 0 && newSteps.Count < Quest.MaxSteps && !newSteps.Contains(step))
+        {
+            newSteps.Add(step);
+        }
+
+        newStep = "";
+    }
+
+    private void NewStepKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            AddNewStep();
+        }
+    }
+
+    // ---------- Changing a quest on the board ----------
+
+    private async Task ToggleStep(Quest quest, int step)
+    {
+        quest.ToggleStep(step);
+        await Sfx.PlayAsync(JS, quest.AllStepsDone ? Sound.Greet : Sound.Tap);
+        await Save();
+    }
+
+    private async Task AddStep(Quest quest, string title)
+    {
+        quest.AddStep(title);
+        await Sfx.PlayAsync(JS, Sound.Tap);
+        await Save();
+    }
+
+    private async Task RemoveQuest(Quest quest)
+    {
+        Game.Town!.RemoveQuest(quest.Id);
+        rewardWasGold = false;
+        rewardMessage = $"\"{quest.Title}\" was taken off the board.";
+        await Sfx.PlayAsync(JS, Sound.Tap);
+        await Save();
+    }
 
     // The time limit: "none", a countdown ("15", "30", "60", "120" minutes) or "deadline".
     private string timeChoice = "none";
@@ -359,6 +464,12 @@
         _ => now.AddMinutes(int.Parse(timeChoice))
     };
 
+    // "3 left today", and when today's limit is reached: what the Bank can still pay.
+    private static string LeftText(Town town, QuestSize size) =>
+        town.RemainingRewardsToday(size) == 0 && town.SavedRewards(size) > 0
+            ? $"{town.SavedRewards(size)} from the Bank"
+            : $"{town.RemainingRewardsToday(size)} left today";
+
     private void OpenForm()
     {
         _ = Sfx.PlayAsync(JS, Sound.Tap);
@@ -373,6 +484,9 @@
         errorMessage = null;
         newPicture = null;
         repeatDaily = false;
+        newDays = WeekDays.All;
+        newSteps.Clear();
+        newStep = "";
         timeChoice = "none";
         deadline = null;
     }
@@ -412,9 +526,9 @@
         {
             try
             {
-                town.AddHabit(newTitle, newSize);
+                town.AddHabit(newTitle, newSize, newDays);
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
             {
                 errorMessage = ex.Message;
                 await Sfx.PlayAsync(JS, Sound.Error);
@@ -425,7 +539,10 @@
         {
             try
             {
-                town.AddQuest(newTitle, newSize, newPicture, DueAt(town.Now));
+                var quest = town.AddQuest(newTitle, newSize, newPicture, DueAt(town.Now));
+
+                AddNewStep();   // a step that was typed but not added yet
+                newSteps.ForEach(quest.AddStep);
             }
             catch (ArgumentException ex)
             {
@@ -436,12 +553,7 @@
         }
 
         newTitle = "";
-        newPicture = null;
-        repeatDaily = false;
-        timeChoice = "none";
-        deadline = null;
-        errorMessage = null;
-        formOpen = false;
+        CloseForm();
 
         await Sfx.PlayAsync(JS, Sound.Tap);   // pinned to the board
         await Save();
@@ -451,6 +563,7 @@
     private async Task CompleteQuest(QuestCompletion completion)
     {
         var quest = completion.Quest;
+        int savedBefore = Game.Town!.SavedRewards(quest.Size);
         int gold;
 
         try
@@ -500,10 +613,15 @@
             rewardMessage = $"Quest complete: +{gold} gold!";
         }
 
+        if (Game.Town!.SavedRewards(quest.Size) < savedBefore)
+        {
+            rewardMessage += " 🏦 Paid by your Bank.";
+        }
+
         await Save();
     }
 
-    // The small line under "Every day": why it can or can't be chosen.
+    // The small line under "Habit": why it can or can't be chosen.
     private static string HabitHint(Town town) =>
         town.HabitSlots == 0 ? "needs a Tavern"
         : town.CanAddHabit ? $"{town.HabitSlots - town.Habits.Count} free"
@@ -514,7 +632,9 @@
     {
         var town = Game.Town!;
         var habit = town.GetHabit(habitId);
+        int savedBefore = town.SavedRewards(habit.Size);
         int gold = town.CompleteHabit(habitId);
+        string bankText = town.SavedRewards(habit.Size) < savedBefore ? " 🏦 Paid by your Bank." : "";
         int streak = town.HabitStreak(habitId);
         rewardWasGold = gold > 0;
         ShowGold(gold);
@@ -527,9 +647,9 @@
 
         await CelebrateNewAchievements();
 
-        string streakText = streak > 1 ? $" 🔥 {streak} days in a row!" : "";
+        string streakText = streak > 1 ? $" 🔥 {streak} {(habit.IsEveryDay ? "days" : "times")} in a row!" : "";
         rewardMessage = gold > 0
-            ? $"Habit done: +{gold} gold!{streakText}"
+            ? $"Habit done: +{gold} gold!{streakText}{bankText}"
             : $"Habit done! Today's limit for {habit.Size} is reached, so no gold this time.{streakText}";
 
         await Save();

@@ -60,12 +60,12 @@ public static class AchievementText
         Achievement.Builder => "Own 3 buildings.",
         Achievement.Woodcutter => "Clear 5 trees, bushes or rocks.",
         Achievement.Diligent => "Complete 25 quests.",
-        Achievement.Steadfast => "Keep a habit 7 days in a row.",
+        Achievement.Steadfast => "Do a habit 7 times in a row without missing a day.",
         Achievement.Farmer => "Collect 20 harvests.",
         Achievement.Brave => "Complete 10 Big quests.",
         Achievement.TamerOfTheWild => "Clear all trees, bushes and rocks from your first 8 × 8 land.",
         Achievement.Legendary => "Complete 100 quests.",
-        Achievement.Magnificent => "Have every kind of building at level 5.",
+        Achievement.Magnificent => "Have 6 kinds of buildings at level 5.",
         Achievement.Focused => "Finish 10 focus rounds.",
         Achievement.Neighbourly => "Have 5 villager houses.",
         Achievement.Pathfinder => "Have 20 tiles of road.",
@@ -75,7 +75,7 @@ public static class AchievementText
         Achievement.Great => "Let your land grow to 14 × 14.",
         Achievement.Punctual => "Complete 5 quests that have a time limit.",
         Achievement.Honest => "Complete 10 quests with a photo as proof.",
-        Achievement.Unshakable => "Keep a habit 30 days in a row.",
+        Achievement.Unshakable => "Do a habit 30 times in a row without missing a day.",
         Achievement.Wise => "Finish 50 focus rounds.",
         _ => ""
     };

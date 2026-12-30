@@ -33,6 +33,7 @@ public class Town
     private readonly HashSet<Achievement> _claimed = new();
     private readonly HashSet<Achievement> _announced = new();
     private MarketState _market = new();
+    private BankVault _bank = new();
 
     // The clock. Real time in the app, a fake clock in tests.
     private readonly TimeProvider _time;
@@ -140,25 +141,70 @@ public class Town
         return quest;
     }
 
-    // How many quests and habits of this size have given gold today. Both share the daily limits.
-    public int RewardedToday(QuestSize size) =>
-        _quests.Count(q => q.Size == size && q.GoldEarned > 0 && q.CompletedAt?.Date == Today) +
-        _habits.Count(h => h.Size == size && h.LastGold > 0 && h.IsDoneOn(Today));
+    public Quest GetQuest(Guid questId) =>
+        _quests.FirstOrDefault(q => q.Id == questId)
+        ?? throw new ArgumentException("No quest with this ID exists in this town.", nameof(questId));
 
-    // How many quests of this size may give gold per day: the normal limit plus forge upgrades.
-    public int DailyLimitFor(QuestSize size) => DailyLimits.For(size) + size switch
+    // Takes a quest off the board, for example because of a typo or because it isn't needed anymore.
+    // Only active ones: what is done (or failed) is part of the story, and counts for achievements.
+    public void RemoveQuest(Guid questId)
+    {
+        var quest = GetQuest(questId);
+
+        if (!quest.IsActive)
+        {
+            throw new InvalidOperationException("Only quests that are still on the board can be taken down.");
+        }
+
+        _quests.Remove(quest);
+    }
+
+    // How many quests and habits of this size have given gold today. Both share the daily limits.
+    public int RewardedToday(QuestSize size) => RewardedOn(size, Today);
+
+    private int RewardedOn(QuestSize size, DateTime day) =>
+        _quests.Count(q => q.Size == size && q.GoldEarned > 0 && q.CompletedAt?.Date == day) +
+        _habits.Count(h => h.Size == size && h.LastGold > 0 && h.IsDoneOn(day));
+
+    // How many quests of this size may give gold today: the normal limit plus a Market deal.
+    public int DailyLimitFor(QuestSize size) => NormalLimitFor(size) + _market.ExtraRewardsOn(size, Today);
+
+    // The limit of a normal day: the rules plus forge upgrades.
+    private int NormalLimitFor(QuestSize size) => DailyLimits.For(size) + size switch
     {
         QuestSize.Small when HasPerk(Perk.ExtraHands) => 1,
         QuestSize.Medium when HasPerk(Perk.StrongerCarts) => 1,
         QuestSize.Big when HasPerk(Perk.RoyalSeal) => 1,
         _ => 0
-    } + _market.ExtraRewardsOn(size, Today);
+    };
 
     // How many more quests of this size can still give gold today.
     public int RemainingRewardsToday(QuestSize size) =>
         Math.Max(0, DailyLimitFor(size) - RewardedToday(size));
 
-    // Completes a quest. Gives gold only if today's limit for its size isn't reached.
+    // ---------- The Bank: unused paid quests for busy days ----------
+
+    // The level of the town's best Bank (0 without one). More level = a bigger vault.
+    public int BankLevel => LevelOfBest(BuildingType.Bank);
+
+    // How many paid quests of this size are in the vault. They are used when today's limit is reached.
+    public int SavedRewards(QuestSize size) => BankLevel == 0 ? 0 : _bank.Saved(size);
+
+    public int VaultSize(QuestSize size) => BankVault.Capacity(BankLevel, size);
+
+    // Puts away what was left over on the past days. Has to run before the first quest or habit of a new day,
+    // because a habit only remembers its last time. The app calls it (through CheckDeadlines) all the time.
+    public void CatchUpBank() =>
+        _bank.CatchUp(Today, BankLevel, (size, day) => Math.Max(0, NormalLimitFor(size) - RewardedOn(size, day)));
+
+    // True if a quest or habit of this size may be paid now: from today's limit, or else from the vault.
+    private bool UsePaidQuest(QuestSize size) =>
+        RemainingRewardsToday(size) > 0 || (BankLevel > 0 && _bank.Take(size));
+
+    private int LevelOfBest(BuildingType type) =>
+        _buildings.Where(b => b.Type == type).Select(b => b.Level).DefaultIfEmpty(0).Max();
+
+    // Completes a quest. Gives gold only if today's limit for its size isn't reached, or the Bank can pay it.
     // An optional photo as proof adds 20% bonus gold.
     public int CompleteQuest(Guid questId, string? proofPhoto = null)
     {
@@ -172,7 +218,14 @@ public class Town
             throw new InvalidOperationException($"Time's up! \"{quest.Title}\" has failed.");
         }
 
-        bool rewardAllowed = RemainingRewardsToday(quest.Size) > 0;
+        // Already done or failed? Then stop here, before the Bank pays for nothing.
+        if (!quest.IsActive)
+        {
+            quest.Complete();   // throws, and says why
+        }
+
+        CatchUpBank();
+        bool rewardAllowed = UsePaidQuest(quest.Size);
         int reward = quest.Complete(_time.GetLocalNow().DateTime, rewardAllowed, proofPhoto);
 
         // A "double gold" deal from the Market for this size doubles the whole reward.
@@ -189,6 +242,8 @@ public class Town
     // The app calls this when a page opens and while the quest board is open.
     public IReadOnlyList<Quest> CheckDeadlines()
     {
+        CatchUpBank();
+
         var overdue = _quests.Where(q => q.IsOverdue(Now)).ToList();
 
         foreach (var quest in overdue)
@@ -211,7 +266,8 @@ public class Town
         _habits.FirstOrDefault(h => h.Id == habitId)
         ?? throw new ArgumentException("No habit with this ID exists in this town.", nameof(habitId));
 
-    public Habit AddHabit(string title, QuestSize size)
+    // days: when the habit is planned. Normally every day.
+    public Habit AddHabit(string title, QuestSize size, WeekDays days = WeekDays.All)
     {
         if (HabitSlots == 0)
         {
@@ -224,7 +280,7 @@ public class Town
                 $"Your Tavern has room for {HabitSlots} habit{(HabitSlots == 1 ? "" : "s")}. Upgrade it to keep more.");
         }
 
-        var habit = new Habit(title, size);
+        var habit = new Habit(title, size, days);
         _habits.Add(habit);
         return habit;
     }
@@ -235,6 +291,9 @@ public class Town
     }
 
     public bool IsHabitDoneToday(Guid habitId) => GetHabit(habitId).IsDoneOn(Today);
+
+    // False on a rest day.
+    public bool IsHabitPlannedToday(Guid habitId) => GetHabit(habitId).IsPlannedOn(Today);
 
     public int HabitStreak(Guid habitId) => GetHabit(habitId).CurrentStreak(Today);
 
@@ -248,7 +307,13 @@ public class Town
             throw new InvalidOperationException("You already did this habit today. Come back tomorrow!");
         }
 
-        int gold = RemainingRewardsToday(habit.Size) > 0 ? habit.GoldReward : 0;
+        if (!habit.IsPlannedOn(Today))
+        {
+            throw new InvalidOperationException("Today is a rest day for this habit. Enjoy it!");
+        }
+
+        CatchUpBank();
+        int gold = UsePaidQuest(habit.Size) ? habit.GoldReward : 0;
         habit.MarkDone(Today, gold);
         Gold += gold;
         BestHabitStreak = Math.Max(BestHabitStreak, habit.Streak);
@@ -338,6 +403,12 @@ public class Town
 
         _buildings.Add(building);
         ImproveRoads();
+
+        if (type == BuildingType.Bank)
+        {
+            _bank.Open(Today);
+        }
+
         return building;
     }
 
@@ -497,6 +568,7 @@ public class Town
         }
 
         Gold -= cost;
+        CatchUpBank();   // the past nights count with the old size of the vault
         building.Upgrade();
         ImproveRoads();
     }
@@ -950,7 +1022,8 @@ public class Town
         _roads.Select(r => new RoadSnapshot(r.X, r.Y)).ToList(),
         RoadLevel,
         Map.Size,
-        _ponds.Select(p => new PondSnapshot(p.X, p.Y)).ToList());
+        _ponds.Select(p => new PondSnapshot(p.X, p.Y)).ToList(),
+        _bank.ToSnapshot());
 
     // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
@@ -1011,6 +1084,7 @@ public class Town
         }
 
         town._market = MarketState.FromSnapshot(data.Market);
+        town._bank = BankVault.FromSnapshot(data.Bank);
         town.Focus = FocusSession.FromSnapshot(data.Focus);
         town.PomodorosCompleted = Math.Max(0, data.PomodorosCompleted);
         town.FocusMinutesTotal = Math.Max(0, data.FocusMinutesTotal);

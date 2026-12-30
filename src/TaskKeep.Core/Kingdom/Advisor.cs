@@ -47,7 +47,7 @@ public static class Advisor
 
         // 2. The longest streak that would break if today is skipped.
         var atRisk = town.Habits
-            .Where(h => !h.IsDoneOn(today) && h.CurrentStreak(today) > 0)
+            .Where(h => h.IsPlannedOn(today) && !h.IsDoneOn(today) && h.CurrentStreak(today) > 0)
             .OrderByDescending(h => h.CurrentStreak(today))
             .FirstOrDefault();
         if (atRisk is not null)

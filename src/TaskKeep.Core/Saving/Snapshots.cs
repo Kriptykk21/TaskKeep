@@ -7,6 +7,8 @@ namespace TaskKeep.Core.Saving;
 
 // Simple data copies of the game, used only for saving and loading.
 
+public record QuestStepSnapshot(string Title, bool IsDone);   // Version 20. One step of a quest.
+
 public record QuestSnapshot(
     Guid Id,
     string Title,
@@ -19,7 +21,8 @@ public record QuestSnapshot(
     string? Picture = null,       // Version 5. The quest's own picture for its poster.
     DateTime? DueAt = null,       // Version 11. Optional time limit…
     bool IsFailed = false,        // …and whether it ran out.
-    DateTime? FailedAt = null);
+    DateTime? FailedAt = null,
+    List<QuestStepSnapshot>? Steps = null);   // Version 20. The steps, or null when it has none.
 
 public record BuildingSnapshot(
     BuildingType Type,
@@ -39,7 +42,8 @@ public record HabitSnapshot(          // Version 7.
     DateTime? LastDone,
     int LastGold,
     int Streak,
-    int BestStreak);
+    int BestStreak,
+    int Days = 127);                  // Version 20. The days of the week (see WeekDays). 127 = every day.
 
 public record ObstacleSnapshot(       // Version 4.
     Guid Id,
@@ -47,6 +51,8 @@ public record ObstacleSnapshot(       // Version 4.
     int X,
     int Y,
     int Variant);
+
+public record BankSnapshot(DateTime Day, int Small, int Medium, int Big);   // Version 21. The vault of the Bank.
 
 public record RoadSnapshot(int X, int Y);   // Version 15. One road tile.
 
@@ -101,7 +107,8 @@ public record TownSnapshot(
     List<RoadSnapshot>? Roads = null,          // Version 15. The road tiles. Old saves don't have any.
     int RoadLevel = 1,                         // Version 16. How good the roads are (1 to 5).
     int LandSize = 8,                          // Version 17. How big the land is (8 to 14).
-    List<PondSnapshot>? Ponds = null)          // Version 18. The ponds the player has dug.
+    List<PondSnapshot>? Ponds = null,          // Version 18. The ponds the player has dug.
+    BankSnapshot? Bank = null)                 // Version 21. The vault, or null without a Bank.
 {
     // Version 1: first release.
     // Version 2: added photo proof on quests.
@@ -122,5 +129,7 @@ public record TownSnapshot(
     // Version 17: the land can grow.
     // Version 18: ponds.
     // Version 19: ten new achievements.
-    public const int CurrentVersion = 19;
+    // Version 20: quests can have steps, and habits can have chosen days.
+    // Version 21: the Bank.
+    public const int CurrentVersion = 21;
 }

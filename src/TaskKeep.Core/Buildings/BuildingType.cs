@@ -10,5 +10,6 @@ public enum BuildingType
     Market,
     Castle,
     Library,    // unlocks focus sessions (Pomodoro)
-    House       // a home for villagers: cheap, no levels, in many looks
+    House,      // a home for villagers: cheap, no levels, in many looks
+    Bank        // keeps unused paid quests for busy days
 }

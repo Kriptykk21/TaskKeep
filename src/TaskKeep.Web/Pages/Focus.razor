@@ -91,6 +91,12 @@
 
                 <p class="focus-label">@session.Label</p>
 
+                @* The steps of the quest, so you can tick them off while you work *@
+                @if (town.ActiveQuests.FirstOrDefault(q => q.Id == session.QuestId) is { HasSteps: true } quest)
+                {
+                    <QuestSteps Quest="quest" OnToggle="i => ToggleStep(quest, i)" />
+                }
+
                 @* One dot per round until the long break *@
                 <div class="focus-rounds" aria-label="@session.RoundsDone rounds done">
                     @for (int i = 1; i <= FocusPresets.RoundsBeforeLongBreak; i++)
@@ -241,6 +247,13 @@
             return;
         }
 
+        await Game.SaveAsync();
+    }
+
+    private async Task ToggleStep(Quest quest, int step)
+    {
+        quest.ToggleStep(step);
+        await Sfx.PlayAsync(JS, Sound.Tap);
         await Game.SaveAsync();
     }
 

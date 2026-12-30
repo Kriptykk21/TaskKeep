@@ -24,14 +24,14 @@
     {
         <div class="building-job">
             <p class="building-job-text">
-                🍺 Lets you keep <strong>@Building.Level daily habit@(Building.Level == 1 ? "" : "s")</strong>.
+                🍺 Lets you keep <strong>@Building.Level habit@(Building.Level == 1 ? "" : "s")</strong>.
                 @if (!Building.IsMaxLevel)
                 {
                     <span>Next level: @(Building.Level + 1).</span>
                 }
             </p>
             <p class="building-job-wait">
-                In use: @HabitsUsed of @HabitSlots. Post them on the Quest Board with "Every day".
+                In use: @HabitsUsed of @HabitSlots. Post them on the Quest Board as a "Habit".
             </p>
         </div>
     }

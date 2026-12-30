@@ -1,0 +1,46 @@
+@using TaskKeep.Core.Quests
+@* What the Bank does and what is in its vault. Shown inside the Bank's panel. *@
+
+<div class="building-job">
+    <p class="building-job-text">
+        🏦 Every night, paid quests you <strong>didn't use</strong> go into the vault.
+        On a busy day, when today's limit is reached, the Bank pays from there.
+    </p>
+
+    <ul class="vault">
+        @foreach (var size in Enum.GetValues<QuestSize>())
+        {
+            int room = Town.VaultSize(size);
+            int saved = Town.SavedRewards(size);
+
+            <li class="@(room == 0 ? "locked" : "")">
+                <span class="vault-size">@size</span>
+
+                @if (room > 0)
+                {
+                    <span class="vault-coins" aria-label="@saved of @room saved">
+                        @for (int i = 0; i < room; i++)
+                        {
+                            <span class="vault-coin @(i < saved ? "full" : "")" aria-hidden="true"></span>
+                        }
+                    </span>
+                    <span class="vault-count">@saved/@room</span>
+                }
+                else
+                {
+                    <span class="vault-coins">from level @FirstLevelFor(size)</span>
+                }
+            </li>
+        }
+    </ul>
+
+    <p class="building-job-wait">So a quiet day is never wasted. ☕</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Town Town { get; set; } = default!;
+
+    // The first Bank level that has room for this size.
+    private static int FirstLevelFor(QuestSize size) =>
+        Enumerable.Range(1, Building.MaxLevel).First(level => BankVault.Capacity(level, size) > 0);
+}

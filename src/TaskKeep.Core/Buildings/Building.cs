@@ -75,6 +75,7 @@ public class Building
         BuildingType.Castle => 200,
         BuildingType.Library => 70,
         BuildingType.House => 20,
+        BuildingType.Bank => 90,
         _ => 0
     };
 

@@ -122,6 +122,11 @@
                         <MarketPanel Town="town" OnBuy="BuyDeal" />
                     }
 
+                    @if (selected.Type == BuildingType.Bank)
+                    {
+                        <BankPanel Town="town" />
+                    }
+
                     @if (selected.Type == BuildingType.Library)
                     {
                         <div class="building-job">

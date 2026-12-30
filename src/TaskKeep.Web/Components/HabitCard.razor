@@ -1,16 +1,16 @@
 ﻿@using System.Globalization
-@* One daily habit as a notice on the quest board: it comes back every day and keeps a streak. *@
+@* One habit as a notice on the quest board: it comes back on its days and keeps a streak. *@
 
-<article class="notice habit @(DoneToday ? "done-today" : "")" style="@TiltStyle">
+<article class="notice habit @(DoneToday ? "done-today" : "") @(PlannedToday ? "" : "rest-day")" style="@TiltStyle">
     <span class="nail" aria-hidden="true"></span>
 
-    <p class="notice-daily">🔁 Every day</p>
+    <p class="notice-daily">🔁 @DaysText.For(Habit.Days)</p>
     <h3 class="notice-title">@Habit.Title</h3>
     <p class="notice-reward">Reward: @Habit.GoldReward gold</p>
 
     @if (Streak > 0)
     {
-        <p class="habit-streak">🔥 @Streak day@(Streak == 1 ? "" : "s") in a row</p>
+        <p class="habit-streak">🔥 @StreakText</p>
     }
 
     <span class="seal seal-@Habit.Size.ToString().ToLowerInvariant()" title="@Habit.Size habit">
@@ -20,6 +20,10 @@
     @if (DoneToday)
     {
         <span class="stamp stamp-today">Done today</span>
+    }
+    else if (!PlannedToday)
+    {
+        <p class="habit-rest">☕ Rest day. Back @DaysText.When(Habit.PlannedDayAfter(Today), Today).</p>
     }
     else
     {
@@ -54,6 +58,15 @@
     [Parameter, EditorRequired] public Habit Habit { get; set; } = default!;
     [Parameter] public bool DoneToday { get; set; }
     [Parameter] public int Streak { get; set; }
+
+    // False on a rest day: then there is nothing to do.
+    [Parameter] public bool PlannedToday { get; set; } = true;
+    [Parameter] public DateTime Today { get; set; } = DateTime.Today;
+
+    // A habit on chosen days is counted in times, not in days.
+    private string StreakText => Habit.IsEveryDay
+        ? $"{Streak} day{(Streak == 1 ? "" : "s")} in a row"
+        : Streak == 1 ? "done once, keep going" : $"{Streak} times in a row";
     [Parameter] public EventCallback<Habit> OnComplete { get; set; }
     [Parameter] public EventCallback<Habit> OnRemove { get; set; }
 

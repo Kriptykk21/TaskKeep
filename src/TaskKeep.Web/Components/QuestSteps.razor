@@ -1,0 +1,28 @@
+@* The steps of a quest as a list to tick off. Used on the posters and on the focus page. *@
+
+@if (Quest.HasSteps)
+{
+    <ul class="quest-steps">
+        @for (int i = 0; i < Quest.Steps.Count; i++)
+        {
+            int index = i;   // every button needs its own copy, because i keeps counting
+            var step = Quest.Steps[i];
+
+            <li>
+                <button type="button" class="quest-step @(step.IsDone ? "ticked" : "")" role="checkbox"
+                        aria-checked="@(step.IsDone ? "true" : "false")" disabled="@(!Quest.IsActive)"
+                        @onclick="() => OnToggle.InvokeAsync(index)">
+                    <span class="step-box" aria-hidden="true">@(step.IsDone ? "✓" : "")</span>
+                    <span>@step.Title</span>
+                </button>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public Quest Quest { get; set; } = default!;
+
+    // Called with the number of the step (0 = the first one).
+    [Parameter] public EventCallback<int> OnToggle { get; set; }
+}

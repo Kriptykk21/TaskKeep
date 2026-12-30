@@ -43,6 +43,8 @@ Aldric, the royal steward (`src/TaskKeep.Web/wwwroot/images/advisor/advisor-wiza
 
 The six villager houses (`house-1.webp` to `house-6.webp`) are the pack's cream and clay houses with new colours for the roofs and walls.
 
+The Bank (`bank-1.webp` to `bank-5.webp`) is made from the pack's market table and houses, with blue roofs, and a chest and coin signs drawn for TaskKeep.
+
 ## Villagers
 
 The six villagers (`src/TaskKeep.Web/wwwroot/images/villagers/villagers.png`) are original drawings made for TaskKeep, in a style that matches the buildings. They are not from any asset pack, so they are included in this repository. The file has one row per villager and three columns: standing, left foot, right foot. The smoke, birds, lights and fireflies are drawn with CSS and SVG.

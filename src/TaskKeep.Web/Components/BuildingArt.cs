@@ -59,6 +59,8 @@ public static class BuildingArt
         (BuildingType.Library, 3) => new(0.88, -2, 117),
         (BuildingType.Library, 4) => new(0.88, -1, 117),
         (BuildingType.Library, 5) => new(0.88, -1, 117),
+        (BuildingType.Bank, 1) => new(1.00, 1, 85),
+        (BuildingType.Bank, _) => new(0.88, 0, 118),
         (BuildingType.House, _) => new(0.74, 1, 101),
         _ => new(0.88, 0, 118)
     };
