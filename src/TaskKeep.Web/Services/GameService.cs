@@ -72,6 +72,22 @@ public class GameService
         }
     }
 
+    // Replaces the current town with one from a backup.
+    // If it doesn't fit into the storage, the old town stays and this returns false.
+    public async Task<bool> RestoreAsync(Town town)
+    {
+        var previous = Town;
+        Town = town;
+
+        if (await SaveAsync())
+        {
+            return true;
+        }
+
+        Town = previous;
+        return false;
+    }
+
     // Deletes the save and starts over.
     public async Task ResetAsync()
     {

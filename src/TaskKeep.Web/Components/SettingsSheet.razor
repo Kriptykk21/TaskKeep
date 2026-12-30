@@ -1,0 +1,94 @@
+@using Microsoft.JSInterop
+@inject GameService Game
+@inject IJSRuntime JS
+@* The settings menu (⚙). Everyday things are at the top, starting over is at the very bottom. *@
+
+<div class="sheet-backdrop" @onclick="() => OnClose.InvokeAsync()"></div>
+
+<div class="sheet settings" role="dialog" aria-label="Settings">
+    <button type="button" class="sheet-close" aria-label="Close" @onclick="() => OnClose.InvokeAsync()">✕</button>
+    <h2 class="sheet-title">Settings</h2>
+
+    <button type="button" class="setting-row" role="switch" aria-checked="@(Muted ? "false" : "true")"
+            @onclick="() => OnToggleMute.InvokeAsync()">
+        <span>@(Muted ? "🔇" : "🔊") Sound</span>
+        <span class="switch @(Muted ? "" : "on")" aria-hidden="true"></span>
+    </button>
+
+    <div class="settings-buttons">
+        <button type="button" class="secondary-btn" @onclick="() => OnChronicle.InvokeAsync()">📖 Chronicle</button>
+        <button type="button" class="secondary-btn" @onclick="() => OnAdvisor.InvokeAsync()">@AdvisorText.Icon @AdvisorText.Name</button>
+    </div>
+
+    <h3 class="settings-heading">Backup</h3>
+    <p class="settings-text">
+        Your kingdom lives only on this device. Save it as a file to keep it safe, or to move it to another phone.
+    </p>
+    <button type="button" class="secondary-btn" @onclick="SaveBackup">💾 Save a backup</button>
+    @if (backupMessage is not null)
+    {
+        <p class="settings-note" role="status">@backupMessage</p>
+    }
+    <BackupPicker OnRestored="OnRestored" />
+
+    <h3 class="settings-heading">About</h3>
+    <p class="settings-text">
+        TaskKeep @Version, made by Mihály Fábrik.<br />
+        <a href="https://github.com/Kriptykk21/TaskKeep" target="_blank" rel="noopener">See the code on GitHub</a>
+    </p>
+    <ArtCredit />
+
+    <details class="danger">
+        <summary>Start over</summary>
+        <p class="settings-text">
+            This deletes <strong>@Town.Name</strong> for good: all buildings, quests, habits and photos.
+            Save a backup first if you might want it back.
+        </p>
+        <label for="reset-name">Type <strong>@Town.Name</strong> to confirm</label>
+        <input id="reset-name" @bind="typedName" @bind:event="oninput" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <button type="button" class="danger-btn" disabled="@(!NameMatches)" @onclick="() => OnReset.InvokeAsync()">
+            Delete my kingdom
+        </button>
+    </details>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Town Town { get; set; } = default!;
+    [Parameter] public bool Muted { get; set; }
+    [Parameter] public EventCallback OnToggleMute { get; set; }
+    [Parameter] public EventCallback OnChronicle { get; set; }
+    [Parameter] public EventCallback OnAdvisor { get; set; }
+    [Parameter] public EventCallback OnRestored { get; set; }
+    [Parameter] public EventCallback OnReset { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string typedName = "";
+    private string? backupMessage;
+
+    // Upper and lower case don't matter, so a phone keyboard doesn't get in the way.
+    private bool NameMatches =>
+        string.Equals(typedName.Trim(), Town.Name, StringComparison.CurrentCultureIgnoreCase);
+
+    // The version is set in one place: <Version> in TaskKeep.Web.csproj.
+    private static string Version => typeof(SettingsSheet).Assembly.GetName().Version?.ToString(2) ?? "";
+
+    // A phone opens its share menu ("Save to Files", mail, …), a computer downloads the file.
+    private async Task SaveBackup()
+    {
+        try
+        {
+            string result = await JS.InvokeAsync<string>("taskKeep.saveFile", Backup.FileNameFor(Town), Backup.Write(Town));
+
+            backupMessage = result switch
+            {
+                "shared" => "✓ Backup shared. Keep the file somewhere safe.",
+                "downloaded" => "✓ Backup saved in your downloads.",
+                _ => null   // the player closed the share menu
+            };
+        }
+        catch (JSException)
+        {
+            backupMessage = "The backup couldn't be saved. Please try again.";
+        }
+    }
+}

@@ -27,11 +27,13 @@ public static class AdvisorText
     public static string Line(AdvisorNote note) => note.Topic switch
     {
         AdvisorTopic.DeadlineToday => note.Count == 1
-            ? $"⏳ \"{note.Name}\" must be done today."
-            : $"⏳ {note.Count} quests must be done today.",
+            ? $"⏳ You planned \"{note.Name}\" for today."
+            : $"⏳ You planned {note.Count} quests for today. One after the other!",
 
-        AdvisorTopic.StreakAtRisk =>
-            $"🔥 Your {note.Number}-day streak on \"{note.Name}\" breaks tonight, unless you do it today.",
+        // Friendly on purpose: a streak is something to be proud of, not something to be afraid of losing.
+        AdvisorTopic.StreakAtRisk => note.Number == 1
+            ? $"🔥 You did \"{note.Name}\" yesterday. It is still open today, if you feel like it."
+            : $"🔥 {note.Number} days of \"{note.Name}\" already, well done! It is still open today, if you feel like it.",
 
         AdvisorTopic.HarvestReady => note.Count == 1
             ? $"🌾 A harvest is ready on your farm: {note.Number} gold waiting."
@@ -41,7 +43,7 @@ public static class AdvisorText
             ? "👑 An achievement waits to be claimed at your Castle."
             : $"👑 {note.Count} achievements wait to be claimed at your Castle.",
 
-        AdvisorTopic.FocusWaiting => $"🍅 Your focus session on \"{note.Name}\" is still waiting for you.",
+        AdvisorTopic.FocusWaiting => $"🍅 Your focus session on \"{note.Name}\" is still there, whenever you are ready.",
 
         AdvisorTopic.MarketDeals => $"🛒 The Market has {note.Count} fresh deals today.",
 

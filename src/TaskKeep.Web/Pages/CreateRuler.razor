@@ -39,6 +39,10 @@
     }
 
     <button type="button" class="primary" @onclick="FoundTown">Found my town</button>
+
+    @* For everyone who already has a kingdom on another device *@
+    <p class="create-or">or continue an old kingdom</p>
+    <BackupPicker OnRestored="@(() => Nav.NavigateTo(""))" />
 </section>
 
 @code {

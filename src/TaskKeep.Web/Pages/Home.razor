@@ -15,7 +15,7 @@
     <section class="town-page">
         @* Top banner: title and gold *@
         <div class="hud">
-            <button type="button" class="hud-settings" aria-label="Kingdom settings" @onclick="OpenSettings">⚙</button>
+            <button type="button" class="hud-settings" aria-label="Settings" @onclick="OpenSettings">⚙</button>
             <div class="hud-title">@town.FullTitle</div>
             <button type="button" class="hud-settings hud-sound" aria-label="@(muted ? "Turn sound on" : "Turn sound off")"
                     @onclick="ToggleMute">
@@ -175,36 +175,17 @@
             </a>
         }
 
-        @* Settings panel (opened with ⚙): starting over and the art credit *@
+        @* The settings menu (opened with ⚙) *@
         @if (settingsOpen)
         {
-            <div class="sheet-backdrop" @onclick="CloseSettings"></div>
-            <div class="sheet" role="dialog" aria-label="Kingdom settings">
-                <button type="button" class="sheet-close" aria-label="Close" @onclick="CloseSettings">✕</button>
-                <h2 class="sheet-title">Kingdom</h2>
-
-                <div class="danger-zone">
-                    @if (!confirmReset)
-                    {
-                        <button type="button" class="link-button" @onclick="() => confirmReset = true">
-                            Start a new kingdom
-                        </button>
-                    }
-                    else
-                    {
-                        <p>This deletes your town for good. Are you sure?</p>
-                        <div class="choices">
-                            <button type="button" class="choice" @onclick="ResetGame">Yes, start over</button>
-                            <button type="button" class="choice" @onclick="() => confirmReset = false">No, keep it</button>
-                        </div>
-                    }
-                </div>
-
-                <button type="button" class="secondary-btn" @onclick="OpenChronicle">📖 Chronicle</button>
-                <button type="button" class="secondary-btn" @onclick="TalkToAdvisor">@AdvisorText.Icon Talk to @AdvisorText.Name</button>
-
-                <ArtCredit />
-            </div>
+            <SettingsSheet Town="town"
+                           Muted="muted"
+                           OnToggleMute="ToggleMute"
+                           OnChronicle="OpenChronicle"
+                           OnAdvisor="TalkToAdvisor"
+                           OnRestored="BackupLoaded"
+                           OnReset="ResetGame"
+                           OnClose="CloseSettings" />
         }
 
         @* The advisor's morning greeting (once a day, or from ⚙) *@
@@ -237,7 +218,6 @@
         get => Toast.Text;
         set => Toast.Show(value);
     }
-    private bool confirmReset;
 
     // The building or obstacle whose panel is open. null = no panel.
     private Building? selected;
@@ -750,7 +730,13 @@
     private void CloseSettings()
     {
         settingsOpen = false;
-        confirmReset = false;
+    }
+
+    // A backup was loaded: show the town as it was saved.
+    private void BackupLoaded()
+    {
+        CloseSettings();
+        message = $"Welcome back to {Game.Town!.Name}!";
     }
 
     private async Task ResetGame()

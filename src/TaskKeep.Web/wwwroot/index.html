@@ -26,13 +26,88 @@
 </head>
 
 <body>
-    <div id="app">
-        <svg class="loading-progress">
-            <circle r="40%" cx="50%" cy="50%" />
-            <circle r="40%" cx="50%" cy="50%" />
-        </svg>
-        <div class="loading-progress-text"></div>
-    </div>
+    <!-- The loading screen goes in here. Blazor replaces it with the app as soon as everything is loaded. -->
+    <div id="app"></div>
+
+    <!-- During the day: a snail carries the town. A template is not shown, and its pictures are not downloaded, until the script below uses it. -->
+    <template id="loading-day">
+        <div class="loading-screen loading-day" role="status" aria-label="TaskKeep is loading">
+            <img class="loading-title-day" src="images/loading/title-day.svg" alt="TaskKeep" />
+            <p class="loading-motto">Here travels a very small town,<br />at a sensible speed.</p>
+            <div class="loading-road" aria-hidden="true">
+                <div class="loading-path"></div>
+                <img class="loading-cabbage" src="images/loading/cabbage.svg" alt="" />
+                <div class="loading-track">
+                    <img class="loading-snail" src="images/loading/snail.svg" alt="" />
+                    <div class="loading-vine"></div>
+                </div>
+            </div>
+            <p class="loading-tip" id="loading-tip" aria-hidden="true"></p>
+        </div>
+    </template>
+
+    <!-- In the evening and at night: a stained glass window lights up, piece by piece. -->
+    <template id="loading-night">
+        <div class="loading-screen loading-night" role="status" aria-label="TaskKeep is loading">
+            <div class="loading-window" id="loading-window" aria-hidden="true"></div>
+            <img class="loading-title-night" src="images/loading/title-night.svg" alt="TaskKeep" />
+            <p class="loading-tip" id="loading-tip" aria-hidden="true"></p>
+        </div>
+    </template>
+
+    <script>
+        (function () {
+            // 1. Day or night? The same hours as in the town (see DayCycle.cs).
+            // ?hour=22 shows the night during the day, for testing.
+            const asked = new URLSearchParams(location.search).get("hour");
+            const hour = asked ? Number(asked) : new Date().getHours();
+            const isDay = hour >= 5 && hour < 18;
+
+            const scene = document.getElementById(isDay ? "loading-day" : "loading-night");
+            document.getElementById("app").append(scene.content.cloneNode(true));
+
+            // 2. The window has to be part of the page (not an <img>), so that the CSS can light up every piece.
+            if (!isDay) {
+                fetch("images/loading/window.svg")
+                    .then(response => response.ok ? response.text() : "")
+                    .then(svg => {
+                        const box = document.getElementById("loading-window");
+                        if (box) box.innerHTML = svg;   // no box: the app has already started
+                    })
+                    .catch(() => { });   // without the picture the app still loads
+            }
+
+            // 3. A different line every 2 seconds, starting with a random one.
+            const tips = isDay
+                ? [
+                    "Waking up Aldric…",
+                    "Feeding the chickens…",
+                    "Polishing the crown…",
+                    "Sweeping the town square…",
+                    "Pinning up the quests…",
+                    "Counting the gold twice…",
+                    "Asking the snail for directions…",
+                    "Looking for the castle keys…"
+                ]
+                : [
+                    "Lighting the lanterns…",
+                    "Closing the shutters…",
+                    "Counting the stars…",
+                    "Tucking in the chickens…",
+                    "Looking for Aldric's slippers…",
+                    "Putting the kettle on…"
+                ];
+            let i = Math.floor(Math.random() * tips.length);
+            const timer = setInterval(show, 2000);
+            show();
+
+            function show() {
+                const line = document.getElementById("loading-tip");
+                if (!line) { clearInterval(timer); return; }   // the app has started
+                line.textContent = tips[i++ % tips.length];
+            }
+        })();
+    </script>
 
     <div id="blazor-error-ui">
         An unhandled error has occurred.

@@ -1,0 +1,82 @@
+@inject GameService Game
+@* Loads a kingdom from a backup file: pick a file, see what's inside, then confirm.
+   Used in the settings, and on the start page for people who switched to a new phone. *@
+
+@if (found is null)
+{
+    <label class="secondary-btn file-btn @(reading ? "busy" : "")" for="backup-file">
+        @(reading ? "Reading…" : "📂 Load a backup")
+    </label>
+    <InputFile id="backup-file" class="hidden-input" accept=".json,application/json" OnChange="ReadFile" />
+}
+else
+{
+    <div class="backup-found">
+        <p>
+            <strong>@found.FullTitle</strong><br />
+            @found.Buildings.Count buildings, @found.CompletedQuests.Count() quests done, @found.Gold gold
+        </p>
+        @if (Game.HasTown)
+        {
+            <p>It replaces the kingdom you have now.</p>
+        }
+        <div class="choices">
+            <button type="button" class="choice" @onclick="Restore">Load it</button>
+            <button type="button" class="choice" @onclick="() => found = null">Cancel</button>
+        </div>
+    </div>
+}
+
+@if (error is not null)
+{
+    <p class="error">@error</p>
+}
+
+@code {
+    // The browser only stores about 5 MB for an app, so a real backup is never bigger than this.
+    private const long MaxFileSize = 20 * 1024 * 1024;
+
+    [Parameter] public EventCallback OnRestored { get; set; }
+
+    private Town? found;
+    private string? error;
+    private bool reading;
+
+    private async Task ReadFile(InputFileChangeEventArgs e)
+    {
+        error = null;
+        reading = true;
+
+        try
+        {
+            using var reader = new StreamReader(e.File.OpenReadStream(MaxFileSize));
+            found = Backup.Read(await reader.ReadToEndAsync());
+        }
+        catch (BackupException ex)
+        {
+            error = ex.Message;
+        }
+        catch (IOException)
+        {
+            error = "This file is too big to be a TaskKeep backup.";
+        }
+        finally
+        {
+            reading = false;
+        }
+    }
+
+    private async Task Restore()
+    {
+        if (await Game.RestoreAsync(found!))
+        {
+            found = null;
+            await OnRestored.InvokeAsync();
+        }
+        else
+        {
+            found = null;
+            error = "Your device storage is full, so the backup couldn't be loaded. Nothing was changed.";
+        }
+    }
+}

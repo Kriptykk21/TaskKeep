@@ -3116,3 +3116,354 @@ input {
         animation: none;
     }
 }
+
+/* ---------- Settings menu ---------- */
+
+.settings .sheet-title {
+    margin-top: 0;
+}
+
+.setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 14px;
+    font: inherit;
+    font-weight: 700;
+    color: var(--ink);
+    background: #fffaf0;
+    border: 2px solid var(--parchment-dark);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+/* The on/off switch */
+.switch {
+    position: relative;
+    width: 46px;
+    height: 26px;
+    background: #b9a98a;
+    border-radius: 999px;
+    transition: background-color 0.15s;
+}
+
+    .switch::after {
+        content: "";
+        position: absolute;
+        left: 3px;
+        top: 3px;
+        width: 20px;
+        height: 20px;
+        background: #fff;
+        border-radius: 50%;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+        transition: transform 0.15s;
+    }
+
+    .switch.on {
+        background: #5f8a3c;
+    }
+
+        .switch.on::after {
+            transform: translateX(20px);
+        }
+
+.settings-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.settings-heading {
+    margin: 22px 0 4px;
+    font-family: Cinzel, Georgia, serif;
+    font-size: 17px;
+    color: var(--red);
+}
+
+.settings-text {
+    margin: 0;
+    font-size: 14px;
+    color: var(--ink-soft);
+}
+
+    .settings-text a {
+        color: var(--red);
+    }
+
+.settings-note {
+    margin: 8px 0 0;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    color: #44682a;
+}
+
+/* A file picker that looks like a button */
+.file-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+    .file-btn.busy {
+        opacity: 0.6;
+        pointer-events: none;
+    }
+
+.backup-found {
+    margin-top: 12px;
+    padding: 10px 12px;
+    color: var(--ink);
+    background: #fffaf0;
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+}
+
+    .backup-found p {
+        margin: 0 0 8px;
+        font-size: 14px;
+    }
+
+.create-or {
+    margin: 10px 0 -10px;
+    font-size: 14px;
+    text-align: center;
+    color: var(--ink-soft);
+}
+
+/* Starting over: closed by default, and at the very bottom */
+.danger {
+    margin-top: 24px;
+    padding: 0 12px;
+    border: 2px solid #c98a80;
+    border-radius: 10px;
+}
+
+    .danger[open] {
+        padding-bottom: 14px;
+        background: rgba(142, 43, 31, 0.07);
+    }
+
+    .danger summary {
+        padding: 11px 0;
+        font-weight: 700;
+        color: var(--red);
+        cursor: pointer;
+    }
+
+    .danger label {
+        display: block;
+        margin: 12px 0 4px;
+        font-size: 14px;
+    }
+
+    .danger input {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+.danger-btn {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 10px;
+    font: inherit;
+    font-weight: 700;
+    color: #fff;
+    background: var(--red);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+    .danger-btn:disabled {
+        color: #8a7a6c;
+        background: #d8c9ae;
+        cursor: not-allowed;
+    }
+
+/* ---------- Loading screen ---------- */
+/* It is in index.html and shows only while Blazor is really loading.
+   During the day a snail carries the town, and in the evening and at night a stained glass window lights up.
+   Blazor writes the progress into --blazor-load-percentage (0% to 100%). */
+
+.loading-screen {
+    --progress: var(--blazor-load-percentage, 0%);
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.loading-tip {
+    margin: 0;
+    min-height: 1.5em;
+    padding: 0 20px;
+    font: italic 1.1rem/1.5 Georgia, serif;
+}
+
+/* Day: the snail */
+.loading-day {
+    gap: clamp(18px, 4vh, 40px);
+    color: #5d3b22;
+    background: #f0dfb8 url("../images/loading/parchment.webp");
+}
+
+    /* The vines on both sides */
+    .loading-day::before,
+    .loading-day::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 4px;
+        width: 44px;
+        background: url("../images/loading/vine-border.svg") center top / 44px auto repeat-y;
+    }
+
+    .loading-day::after {
+        left: auto;
+        right: 4px;
+        transform: scaleX(-1);
+    }
+
+.loading-title-day {
+    width: min(74vw, 400px, 60vh);
+}
+
+.loading-motto {
+    margin: 0;
+    font: 1.1rem/1.5 Georgia, serif;
+}
+
+.loading-road {
+    --road: min(74vw, 620px);
+    --snail: min(46vw, 270px, 34vh);
+    --cabbage: calc(var(--snail) * .2);
+    position: relative;
+    width: var(--road);
+    height: calc(var(--snail) * 1.16 + 26px);
+}
+
+/* The part of the road that the snail can travel: at 0% it is at the start, at 100% it reaches the cabbage. */
+.loading-track {
+    position: absolute;
+    left: 0;
+    right: calc(var(--snail) + var(--cabbage));
+    bottom: 0;
+    height: 100%;
+}
+
+.loading-snail {
+    position: absolute;
+    left: var(--progress);
+    bottom: 20px;
+    width: var(--snail);
+    max-width: none;
+    transition: left .6s ease-out;
+}
+
+.loading-cabbage {
+    position: absolute;
+    right: 0;
+    bottom: 22px;
+    width: var(--cabbage);
+}
+
+/* The dotted path that is still ahead */
+.loading-path {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 20px;
+    border-bottom: 3px dotted #b79a67;
+}
+
+/* The vine that grows behind the snail */
+.loading-vine {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    /* It ends in the middle of the snail */
+    width: calc(var(--progress) + var(--snail) * .5);
+    height: 44px;
+    background: url("../images/loading/vine-road.svg") left center / 132px 44px repeat-x;
+    /* The front end fades out softly */
+    -webkit-mask-image: linear-gradient(to left, transparent, #000 24px);
+    mask-image: linear-gradient(to left, transparent, #000 24px);
+    transition: width .6s ease-out;
+}
+
+/* Evening and night: the window */
+.loading-night {
+    gap: 14px;
+    color: #cbbfe0;
+    background: #0d0a14 url("../images/loading/stones.svg") center top;
+}
+
+    /* The warm light around the window. It gets stronger while the app loads. */
+    .loading-night::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(closest-side, rgb(255 178 92 / .55), transparent) center 42% / min(190vw, 100vh) 96vh no-repeat;
+        opacity: var(--progress);
+        transition: opacity .6s;
+    }
+
+.loading-window {
+    position: relative;
+    height: min(74vh, 172vw);
+    aspect-ratio: 338 / 660;
+}
+
+    .loading-window svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
+    /* Every piece of glass has its own moment (--at) and lights up when the progress gets there. */
+    .loading-window .pane {
+        opacity: clamp(0%, (var(--progress) - var(--at)) * 25, 100%);
+        transition: opacity .5s;
+    }
+
+.loading-title-night {
+    position: relative;
+    width: min(56vw, 250px);
+}
+
+.loading-night .loading-tip {
+    position: relative;
+}
+
+/* A phone held sideways */
+@media (max-height: 500px) {
+    .loading-motto {
+        display: none;
+    }
+
+    .loading-day {
+        gap: 12px;
+    }
+
+    .loading-title-night {
+        width: 150px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-snail,
+    .loading-vine,
+    .loading-window .pane {
+        transition: none;
+    }
+}

@@ -522,6 +522,30 @@
             return muted;
         },
 
+        // Gives the player a text file (the backup). Phones that can share files open their share
+        // menu, everything else downloads it. Returns 'shared', 'downloaded' or 'cancelled'.
+        saveFile: async (name, text) => {
+            const file = new File([text], name, { type: 'application/json' });
+            const isPhone = window.matchMedia('(pointer: coarse)').matches;
+
+            if (isPhone && navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({ files: [file] });
+                    return 'shared';
+                } catch (error) {
+                    if (error.name === 'AbortError') return 'cancelled';
+                    // Sharing isn't allowed here: download it instead.
+                }
+            }
+
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(file);
+            link.download = name;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+            return 'downloaded';
+        },
+
         // Where an element is on the screen right now: [left, top, width, height] in CSS pixels.
         rect: (element) => {
             const r = element.getBoundingClientRect();
