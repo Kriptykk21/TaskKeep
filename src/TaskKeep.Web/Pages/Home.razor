@@ -46,7 +46,21 @@
                             @onclick="ConfirmPlacement">
                         Place ✓
                     </button>
-                    <button type="button" @onclick="CancelPlacing">Cancel</button>
+                    <button type="button" @onclick="() => ghostTurned = !ghostTurned">Turn</button>
+                    <button type="button" @onclick="CancelPlacing">@(placingType == BuildingType.House ? "Done" : "Cancel")</button>
+                </div>
+            </div>
+        }
+        else if (roadTool is not null)
+        {
+            <div class="placement-bar">
+                <span>@RoadText(town)</span>
+                <div class="placement-actions">
+                    <button type="button" class="@(roadTool == RoadTool.Remove ? "chosen" : "")"
+                            aria-pressed="@(roadTool == RoadTool.Remove ? "true" : "false")" @onclick="SwitchRoadTool">
+                        Remove
+                    </button>
+                    <button type="button" class="place-confirm" @onclick="StopRoads">Done ✓</button>
                 </div>
             </div>
         }
@@ -66,10 +80,15 @@
                    Placing="IsPlacing"
                    GhostType="GhostTypeFor(town)"
                    GhostLevel="GhostLevelFor(town)"
+                   GhostTurned="ghostTurned"
+                   GhostLook="GhostLookFor(town)"
                    MovingId="movingId"
                    GhostTile="ghostTile"
                    OnGhostMoved="p => ghostTile = p"
-                   OnTileSelected="PlaceOnTile" />
+                   OnTileSelected="PlaceOnTile"
+                   RoadMode="roadTool"
+                   OnRoadTile="PaintRoad"
+                   OnRoadDone="FinishRoad" />
 
         @if (selected is not null)
         {
@@ -80,6 +99,9 @@
                            MessageKey="Toast.Key"
                            OnUpgrade="b => Upgrade(b.Id)"
                            OnMove="StartMove"
+                           OnTurn="b => TurnBuilding(b.Id)"
+                           OnChangeLook="b => ChangeHouseLook(b.Id)"
+                           OnRemove="b => RemoveHouse(b.Id)"
                            HarvestReady="town.IsHarvestReady(selected.Id)"
                            HabitsUsed="town.Habits.Count"
                            HabitSlots="town.HabitSlots"
@@ -149,11 +171,12 @@
         {
             <BuildMenu Town="town"
                        OnPick="PickBuilding"
+                       OnRoads="StartRoads"
                        OnClose="() => buildMenuOpen = false" />
         }
 
         @* Floating buttons, hidden while placing so they don't cover tiles *@
-        @if (!IsPlacing)
+        @if (!IsPlacing && roadTool is null)
         {
             <button type="button" class="fab fab-left" @onclick="OpenBuildMenu">
                 <span class="fab-icon">🔨</span>
@@ -236,6 +259,15 @@
 
     // The tile the ghost building stands on while placing.
     private GridPosition? ghostTile;
+
+    // True when the ghost faces the other way (the Turn button).
+    private bool ghostTurned;
+
+    // Which picture the new house gets: a different one every time.
+    private int nextLook = Random.Shared.Next(Building.HouseLooks);
+
+    // Road mode: building or removing roads, or null.
+    private RoadTool? roadTool;
 
     // ---------- Juice: sounds, bouncing buildings, floating gold ----------
     private bool muted;
@@ -489,6 +521,131 @@
         message = null;
         movingId = building.Id;
         ghostTile = building.Position;
+        ghostTurned = building.IsTurned;
+    }
+
+    // Called by the panel's "Turn around" button. The panel stays open, so you can turn it back.
+    private async Task TurnBuilding(Guid buildingId)
+    {
+        Game.Town!.TurnBuilding(buildingId);
+        await Juice(Sound.Tap, Game.Town.Gold, buildingId);
+        await Game.SaveAsync();
+    }
+
+    // ---------- Houses ----------
+
+    private async Task ChangeHouseLook(Guid buildingId)
+    {
+        Game.Town!.ChangeHouseLook(buildingId);
+        await Juice(Sound.Tap, Game.Town.Gold, buildingId);
+        await Game.SaveAsync();
+    }
+
+    private async Task RemoveHouse(Guid buildingId)
+    {
+        var town = Game.Town!;
+        int goldBefore = town.Gold;
+
+        town.RemoveHouse(buildingId);
+        CloseSheet();
+        message = "The house is gone.";
+        await Juice(Sound.Clear, goldBefore);
+        await Game.SaveAsync();
+    }
+
+    // ---------- Roads ----------
+
+    // Celebrates when the last building reached the next level and the roads got better.
+    private async Task CelebrateBetterRoads(int levelBefore)
+    {
+        int level = Game.Town!.RoadLevel;
+        if (level > levelBefore)
+        {
+            await Celebrate(Celebration.BetterRoads(level));
+        }
+    }
+
+    private int roadGoldBefore;   // the gold before this stroke, for the floating "−25"
+    private bool roadStroke;      // true while a finger is drawing
+    private string? roadProblem;  // e.g. "Not enough gold"
+
+    // Called by the Build menu.
+    private void StartRoads()
+    {
+        buildMenuOpen = false;
+        message = null;
+        roadProblem = null;
+        roadTool = RoadTool.Build;
+    }
+
+    private void StopRoads()
+    {
+        roadTool = null;
+    }
+
+    private void SwitchRoadTool()
+    {
+        roadProblem = null;
+        roadTool = roadTool == RoadTool.Remove ? RoadTool.Build : RoadTool.Remove;
+    }
+
+    private string RoadText(Town town) =>
+        roadProblem ??
+        (roadTool == RoadTool.Remove
+            ? $"Tap a road to remove it (+{Town.RoadCost} gold)"
+            : $"Draw a road ({Town.RoadCost} gold per tile)");
+
+    // Called for every tile the finger passes over. Tiles where nothing can be done are just skipped,
+    // so you can draw past a tree or across an old road.
+    private async Task PaintRoad(GridPosition tile)
+    {
+        var town = Game.Town!;
+
+        if (!roadStroke)
+        {
+            roadStroke = true;
+            roadGoldBefore = town.Gold;
+            roadProblem = null;
+        }
+
+        if (roadTool == RoadTool.Remove && town.HasRoad(tile))
+        {
+            town.RemoveRoad(tile);
+        }
+        else if (roadTool == RoadTool.Build && town.CanPlaceAt(tile))
+        {
+            if (town.Gold < Town.RoadCost)
+            {
+                // Say it once per stroke, not for every tile.
+                if (roadProblem is null)
+                {
+                    roadProblem = "Not enough gold for more road";
+                    await Oops();
+                }
+                return;
+            }
+
+            town.BuildRoad(tile);
+        }
+        else
+        {
+            return;
+        }
+
+        await Sfx.PlayAsync(JS, Sound.Tap);
+    }
+
+    // The finger was lifted: show what the whole stroke cost, and save once.
+    private async Task FinishRoad()
+    {
+        if (!roadStroke)
+        {
+            return;
+        }
+
+        roadStroke = false;
+        await Juice(null, roadGoldBefore);
+        await Game.SaveAsync();
     }
 
     // ---------- Placement mode ----------
@@ -497,12 +654,12 @@
     {
         if (placingType is BuildingType type)
         {
-            return $"New {type} ({town.BuildCost(type)} gold): drag it to a free tile";
+            return $"New {type} ({town.BuildCost(type)} gold): pick a free tile";
         }
 
         if (movingId is Guid id)
         {
-            return $"Moving your {town.GetBuilding(id).Type}: drag it to a free tile";
+            return $"Moving your {town.GetBuilding(id).Type}: pick a free tile";
         }
 
         return "";
@@ -515,9 +672,14 @@
     private int GhostLevelFor(Town town) =>
         movingId is Guid id ? town.GetBuilding(id).Level : 1;
 
+    private int GhostLookFor(Town town) =>
+        movingId is Guid id ? town.GetBuilding(id).Look : nextLook;
+
     // "Place ✓" only works when the ghost stands on a free tile.
+    // A building that is being moved may also stay where it is (maybe you only wanted to turn it).
     private bool CanConfirm(Town town) =>
-        ghostTile is GridPosition tile && town.CanPlaceAt(tile);
+        ghostTile is GridPosition tile &&
+        (town.CanPlaceAt(tile) || (movingId is Guid id && town.GetBuilding(id).Position == tile));
 
     private async Task ConfirmPlacement()
     {
@@ -532,6 +694,7 @@
         placingType = null;
         movingId = null;
         ghostTile = null;
+        ghostTurned = false;
     }
 
     // Called by TownScene when a lit-up tile is tapped.
@@ -542,18 +705,24 @@
         Guid? placed = null;
         Sound sound = Sound.Build;
         BuildingType? built = null;
+        bool wasTurned = ghostTurned;
+        int roadsBefore = town.RoadLevel;
 
         try
         {
             if (placingType is BuildingType type)
             {
-                placed = town.Build(type, position).Id;
+                placed = town.Build(type, position, ghostTurned, nextLook).Id;
                 message = $"You built a {type}!";
                 built = type;
             }
             else if (movingId is Guid id)
             {
                 town.MoveBuilding(id, position);
+                if (town.GetBuilding(id).IsTurned != ghostTurned)
+                {
+                    town.TurnBuilding(id);
+                }
                 message = $"Your {town.GetBuilding(id).Type} has moved.";
                 placed = id;
                 sound = Sound.Tap;
@@ -571,10 +740,25 @@
         {
             await Juice(sound, goldBefore, done);
 
+            // Houses are often built in rows: keep the next one ready until the player is done.
+            if (built == BuildingType.House)
+            {
+                nextLook = (nextLook + Random.Shared.Next(1, Building.HouseLooks)) % Building.HouseLooks;
+
+                if (town.CanAfford(BuildingType.House) && town.FindFreePositionNear(position) is GridPosition next)
+                {
+                    placingType = BuildingType.House;
+                    ghostTile = next;
+                    ghostTurned = wasTurned;
+                }
+            }
+
             if (built is BuildingType newType && town.Buildings.Count == 1)
             {
                 await Celebrate(Celebration.FirstBuilding(newType));
             }
+
+            await CelebrateBetterRoads(roadsBefore);
 
             await CelebrateNewAchievements();
             await Game.SaveAsync();
@@ -678,6 +862,7 @@
     {
         var town = Game.Town!;
         int goldBefore = town.Gold;
+        int roadsBefore = town.RoadLevel;
 
         try
         {
@@ -696,6 +881,7 @@
         // No upgrade sound here: the level-up celebration plays its own.
         await Juice(null, goldBefore, buildingId);
         await Celebrate(Celebration.LevelUp(building.Type, building.Level));
+        await CelebrateBetterRoads(roadsBefore);
         await CelebrateNewAchievements();
 
         await Game.SaveAsync();
@@ -724,6 +910,7 @@
         selectedObstacle = null;
         buildMenuOpen = false;
         CancelPlacing();
+        StopRoads();
         settingsOpen = true;
     }
 

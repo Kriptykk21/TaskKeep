@@ -27,7 +27,9 @@ public record BuildingSnapshot(
     Guid Id = default,            // Version 3. Old saves don't have it → a new ID is made when loading.
     int X = -1,                   // Version 3. -1 means "no position saved" →
     int Y = -1,                   //            the town finds a free tile when loading.
-    DateTime? LastHarvest = null);// Version 6. Old saves don't have it → the harvest is ready right away.
+    DateTime? LastHarvest = null, // Version 6. Old saves don't have it → the harvest is ready right away.
+    bool Turned = false,          // Version 15. True when the building is turned around.
+    int Look = 0);                // Version 16. Which picture a House has.
 
 public record HabitSnapshot(          // Version 7.
     Guid Id,
@@ -45,6 +47,8 @@ public record ObstacleSnapshot(       // Version 4.
     int X,
     int Y,
     int Variant);
+
+public record RoadSnapshot(int X, int Y);   // Version 15. One road tile.
 
 public record MarketSnapshot(          // Version 10.
     DateTime? BoughtDay,
@@ -91,7 +95,9 @@ public record TownSnapshot(
     int PomodorosCompleted = 0,                // …and lifetime focus numbers.
     int FocusMinutesTotal = 0,
     List<Achievement>? Announced = null,       // Version 13. Achievements already celebrated.
-    DateTime? LastGreeting = null)             // Version 14. The day the advisor last said good morning.
+    DateTime? LastGreeting = null,             // Version 14. The day the advisor last said good morning.
+    List<RoadSnapshot>? Roads = null,          // Version 15. The road tiles. Old saves don't have any.
+    int RoadLevel = 1)                         // Version 16. How good the roads are (1 to 5).
 {
     // Version 1: first release.
     // Version 2: added photo proof on quests.
@@ -107,5 +113,7 @@ public record TownSnapshot(
     // Version 12: the Library and focus sessions (Pomodoro).
     // Version 13: remembers which achievements were already celebrated.
     // Version 14: the advisor's morning greeting (once a day).
-    public const int CurrentVersion = 14;
+    // Version 15: roads, and buildings can be turned around.
+    // Version 16: houses with different looks, and roads that get better with the town.
+    public const int CurrentVersion = 16;
 }

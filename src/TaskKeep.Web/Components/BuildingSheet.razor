@@ -64,9 +64,26 @@
     @* Extra content from the page, e.g. the Blacksmith's forge *@
     @Job
 
-    <button type="button" class="secondary-btn" @onclick="() => OnMove.InvokeAsync(Building)">
-        Move this building
-    </button>
+    <div class="sheet-actions">
+        <button type="button" class="secondary-btn" @onclick="() => OnMove.InvokeAsync(Building)">
+            Move
+        </button>
+        <button type="button" class="secondary-btn" @onclick="() => OnTurn.InvokeAsync(Building)">
+            Turn around
+        </button>
+    </div>
+
+    @if (Building.Type == BuildingType.House)
+    {
+        <div class="sheet-actions">
+            <button type="button" class="secondary-btn" @onclick="() => OnChangeLook.InvokeAsync(Building)">
+                Another look
+            </button>
+            <button type="button" class="secondary-btn" @onclick="() => OnRemove.InvokeAsync(Building)">
+                Remove (+@Building.BaseCost gold)
+            </button>
+        </div>
+    }
 </div>
 
 @code {
@@ -82,6 +99,11 @@
 
     [Parameter] public EventCallback<Building> OnUpgrade { get; set; }
     [Parameter] public EventCallback<Building> OnMove { get; set; }
+    [Parameter] public EventCallback<Building> OnTurn { get; set; }
+
+    // Only for houses
+    [Parameter] public EventCallback<Building> OnChangeLook { get; set; }
+    [Parameter] public EventCallback<Building> OnRemove { get; set; }
 
     // Daily habits (only shown for the Tavern). Slots come from the town's best Tavern.
     [Parameter] public int HabitsUsed { get; set; }

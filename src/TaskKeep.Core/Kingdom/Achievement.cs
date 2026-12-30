@@ -45,7 +45,7 @@ public static class Achievements
         Achievement.Brave => 10,
         Achievement.TamerOfTheWild => 1,   // 1 = "the land is clear"
         Achievement.Legendary => 100,
-        Achievement.Magnificent => Enum.GetValues<BuildingType>().Length, // every building type at level 5
+        Achievement.Magnificent => Building.TypesWithLevels.Count(), // every building with levels at level 5
         Achievement.Focused => 10,
         _ => int.MaxValue
     };

@@ -1,0 +1,155 @@
+@using System.Globalization
+@using System.Text
+@using TaskKeep.Core.Map
+@* The roads, drawn as one picture (SVG) over the whole land. It needs no image files:
+   every road tile is a dot, and every two neighbours are joined by a thick line. That's why
+   corners, crossings and dead ends always fit together by themselves.
+
+   Everything is written in tile coordinates (tile 3,4 is the point "3 4"). The matrix on <g>
+   turns those into the slanted view, with the same maths as in IsoLayout.
+
+   The roads get better with the town (Town.RoadLevel): dirt, stony, gravel, cobblestones, stone slabs.
+   The colours of every level are in game.css, the shapes of the stones in RoadStones.cs. *@
+
+@if (Town.Roads.Count > 0)
+{
+    var lines = LinesPath();
+    var squares = SquaresPath();
+
+    <svg class="town-roads roads-@Town.RoadLevel" viewBox="@ViewBox" aria-hidden="true">
+        <g transform="@Matrix" stroke-linecap="round" stroke-linejoin="round">
+            @* 1. The dark edge is the same road, only a bit wider *@
+            <path class="road-edge" d="@lines" />
+            <path class="road-edge" d="@squares" />
+
+            @* 2. The road itself *@
+            <path class="road-dirt" d="@lines" />
+            <path class="road-dirt" d="@squares" />
+
+            @if (RoadStones.ForLevel(Town.RoadLevel) is not null)
+            {
+                @* 3. Better roads: stones in the middle of every tile, on every link, and in every square *@
+                @foreach (var (x, y) in Town.Roads)
+                {
+                    var right = Town.HasRoad(new GridPosition(x + 1, y));
+                    var left = Town.HasRoad(new GridPosition(x, y + 1));
+
+                    <use href="#road-middle" transform="translate(@x @y)" />
+
+                    @if (right)
+                    {
+                        <use href="#road-link" transform="translate(@x @y)" />
+                    }
+
+                    @if (left)
+                    {
+                        @* The same link, but with X and Y swapped *@
+                        <use href="#road-link" transform="matrix(0 1 1 0 @x @y)" />
+                    }
+
+                    @if (right && left && Town.HasRoad(new GridPosition(x + 1, y + 1)))
+                    {
+                        <use href="#road-square" transform="translate(@x @y)" />
+                    }
+                }
+            }
+            else
+            {
+                @* 3. A dirt road: the worn, lighter middle *@
+                <path class="road-worn" d="@lines" />
+                <path class="road-worn filled" d="@squares" />
+            }
+        </g>
+
+        @if (Town.RoadLevel == 1)
+        {
+            @* 4. …and a few pebbles *@
+            @foreach (var tile in Town.Roads)
+            {
+                <use href="#road-pebbles-@(Hash(tile) % 3)" transform="@PebblesAt(tile)" />
+            }
+        }
+
+        <defs>
+            @if (RoadStones.ForLevel(Town.RoadLevel) is RoadStones.Style stones)
+            {
+                <g id="road-middle"><path class="stone-light" d="@stones.Middle.Light" /><path class="stone-dark" d="@stones.Middle.Dark" /></g>
+                <g id="road-link"><path class="stone-light" d="@stones.Link.Light" /><path class="stone-dark" d="@stones.Link.Dark" /></g>
+                <g id="road-square"><path class="stone-light" d="@stones.Square.Light" /><path class="stone-dark" d="@stones.Square.Dark" /></g>
+            }
+            <g id="road-pebbles-0" class="road-pebbles">
+                <ellipse cx="-52" cy="14" rx="15" ry="9" /><ellipse cx="38" cy="-22" rx="11" ry="7" />
+            </g>
+            <g id="road-pebbles-1" class="road-pebbles">
+                <ellipse cx="46" cy="20" rx="16" ry="9" /><ellipse cx="66" cy="4" rx="8" ry="5" /><ellipse cx="-30" cy="-20" rx="10" ry="6" />
+            </g>
+            <g id="road-pebbles-2" class="road-pebbles">
+                <ellipse cx="6" cy="30" rx="13" ry="8" />
+            </g>
+        </defs>
+    </svg>
+}
+
+@code {
+    [Parameter, EditorRequired] public Town Town { get; set; } = default!;
+    [Parameter, EditorRequired] public IsoLayout Iso { get; set; } = default!;
+
+    private string ViewBox => Text($"0 0 {Iso.SceneWidth} {Iso.SceneHeight}");
+
+    // One step in X goes 256 right and 128 down; one step in Y goes 256 left and 128 down.
+    // The last two numbers are where the middle of tile (0, 0) is.
+    private string Matrix
+    {
+        get
+        {
+            var (x, y) = Iso.TileCenter(new GridPosition(0, 0));
+            return Text($"matrix({IsoLayout.HalfWidth} {IsoLayout.HalfHeight} {-IsoLayout.HalfWidth} {IsoLayout.HalfHeight} {x} {y})");
+        }
+    }
+
+    // A dot for every tile, and a line to the neighbours on two sides
+    // (the other two sides are drawn by those neighbours).
+    private string LinesPath()
+    {
+        var path = new StringBuilder();
+
+        foreach (var (x, y) in Town.Roads)
+        {
+            path.Append(Text($"M{x} {y}h0"));
+            if (Town.HasRoad(new GridPosition(x + 1, y))) path.Append(Text($"M{x} {y}h1"));
+            if (Town.HasRoad(new GridPosition(x, y + 1))) path.Append(Text($"M{x} {y}v1"));
+        }
+
+        return path.ToString();
+    }
+
+    // Four road tiles in a square make a town square: fill the hole in the middle.
+    private string SquaresPath()
+    {
+        var path = new StringBuilder();
+
+        foreach (var (x, y) in Town.Roads)
+        {
+            if (Town.HasRoad(new GridPosition(x + 1, y)) &&
+                Town.HasRoad(new GridPosition(x, y + 1)) &&
+                Town.HasRoad(new GridPosition(x + 1, y + 1)))
+            {
+                path.Append(Text($"M{x} {y}h1v1h-1z"));
+            }
+        }
+
+        return path.ToString();
+    }
+
+    private string PebblesAt(GridPosition tile)
+    {
+        var (x, y) = Iso.TileCenter(tile);
+        return Text($"translate({x} {y})");
+    }
+
+    // A number that looks random but is always the same for a tile, so pebbles don't jump around.
+    private static int Hash(GridPosition p) => (p.X * 7 + p.Y * 13 + p.X * p.Y) % 97;
+
+    // Dots instead of commas in numbers, on every phone.
+    private static string Text(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+}

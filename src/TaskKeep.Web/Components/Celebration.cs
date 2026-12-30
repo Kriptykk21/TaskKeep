@@ -21,6 +21,9 @@ public record Celebration(string Icon, string Title, string Subtitle, Celebratio
         ? new("🏆", "Masterwork!", $"Your {type} reached the highest level.", CelebrationStyle.Masterwork, Sound.Masterwork)
         : new("⬆️", "Level up!", $"Your {type} reached level {level}.", CelebrationStyle.Banner, Sound.LevelUp);
 
+    public static Celebration BetterRoads(int level) =>
+        new("🧱", "Better roads!", $"All your buildings reached level {level}. You have {RoadText.Name(level).ToLowerInvariant()} now.", CelebrationStyle.Banner, Sound.LevelUp);
+
     public static Celebration AchievementReached(Achievement achievement) => new(
         "📜",
         $"Achievement: {AchievementText.Name(achievement)}",

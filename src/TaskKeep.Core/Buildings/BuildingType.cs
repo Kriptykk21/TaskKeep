@@ -9,5 +9,6 @@ public enum BuildingType
     Blacksmith,
     Market,
     Castle,
-    Library     // NEW: unlocks focus sessions (Pomodoro)
+    Library,    // unlocks focus sessions (Pomodoro)
+    House       // a home for villagers: cheap, no levels, in many looks
 }

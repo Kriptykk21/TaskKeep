@@ -23,7 +23,7 @@
     @if (building.Id != HiddenId && ChimneyOf(building) is (double across, double down))
     {
         <div @key="building.Id" class="smoke" aria-hidden="true"
-             style="@Iso.PointOnBuilding(building.Position, across, down) z-index: @(IsoLayout.Layer(building.Position) + 1);">
+             style="@Iso.PointOnBuilding(building, across, down) z-index: @(IsoLayout.Layer(building.Position) + 1);">
             <span></span><span></span><span></span>
         </div>
     }
@@ -40,7 +40,7 @@
         @if (building.Id != HiddenId && HasLight(building))
         {
             <div @key="@($"light-{building.Id}")" class="house-light" aria-hidden="true"
-                 style="@Iso.PointOnBuilding(building.Position, 0.5, 0.72) @FlickerDelay(building)"></div>
+                 style="@Iso.PointOnBuilding(building, 0.5, 0.72) @FlickerDelay(building)"></div>
         }
     }
 }
@@ -144,7 +144,7 @@ else
 
     // Hay, ruins and a table have no candles inside.
     private static bool HasLight(Building building) =>
-        building.Level > 1 || building.Type is BuildingType.Tavern or BuildingType.Library;
+        building.Level > 1 || building.Type is BuildingType.Tavern or BuildingType.Library or BuildingType.House;
 
     // Every house flickers in its own rhythm.
     private static string FlickerDelay(Building building) =>

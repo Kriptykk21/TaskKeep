@@ -1,4 +1,5 @@
 using System.Globalization;
+using TaskKeep.Core.Buildings;
 using TaskKeep.Core.Map;
 
 namespace TaskKeep.Web.Components;
@@ -38,6 +39,10 @@ public sealed class IsoLayout
     public double TileLeft(GridPosition p) => (Size - 1) * HalfWidth + (p.X - p.Y) * HalfWidth;
     public double TileTop(GridPosition p) => Headroom + (p.X + p.Y) * HalfHeight;
 
+    // The middle of a tile's top diamond, in pack pixels.
+    public (double X, double Y) TileCenter(GridPosition p) =>
+        (TileLeft(p) + HalfWidth, TileTop(p) + FaceTop + FaceHeight / 2);
+
     // Things further back (smaller X + Y) must be drawn first.
     public static int Depth(GridPosition p) => p.X + p.Y;
 
@@ -73,8 +78,13 @@ public sealed class IsoLayout
         Box(TileLeft(p), TileTop(p) + FaceTop, TileSize, FaceHeight);
 
     // Buildings and props are positioned by their bottom centre (translate(-50%, -100%) in the CSS).
-    public string BuildingStyle(GridPosition p) =>
-        Box(TileLeft(p) + HalfWidth, TileTop(p) + BuildingFoot, BuildingWidth);
+    // fit: the size and place of this picture (see BuildingArt). A turned picture is mirrored,
+    // so what was a bit to the right is now a bit to the left.
+    public string BuildingStyle(GridPosition p, BuildingArt.Fit fit, bool turned)
+    {
+        var (x, y) = TileCenter(p);
+        return Box(x + (turned ? -fit.Right : fit.Right), y + fit.Down, BuildingWidth * fit.Scale);
+    }
 
     public string PropStyle(GridPosition p) =>
         Box(TileLeft(p) + HalfWidth, TileTop(p) + PropFoot, PropWidth);
@@ -100,11 +110,15 @@ public sealed class IsoLayout
 
     // A point on a building's picture, e.g. its chimney. across and down are 0–1 inside the picture
     // (420 × 400 px, so its height is 400/420 of its width). The width is a good size for smoke and light.
-    public string PointOnBuilding(GridPosition p, double across, double down)
+    public string PointOnBuilding(Building building, double across, double down)
     {
-        double height = BuildingWidth * 400 / 420;
-        return Box(TileLeft(p) + HalfWidth + (across - 0.5) * BuildingWidth,
-                   TileTop(p) + BuildingFoot - (1 - down) * height, 100);
+        var fit = BuildingArt.FitFor(building.Type, building.Level);
+        var (x, y) = TileCenter(building.Position);
+        double width = BuildingWidth * fit.Scale;
+        double height = width * 400 / 420;
+        double right = fit.Right + (across - 0.5) * width;
+
+        return Box(x + (building.IsTurned ? -right : right), y + fit.Down - (1 - down) * height, 100);
     }
 
     // A flat picture (like a lake) centred on a tile, size in pack pixels.

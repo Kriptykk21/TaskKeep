@@ -1,4 +1,5 @@
-﻿using TaskKeep.Core.Map;
+﻿using TaskKeep.Core.Buildings;
+using TaskKeep.Core.Map;
 
 namespace TaskKeep.Core.Kingdom;
 
@@ -47,8 +48,14 @@ public class Villager
 /// </summary>
 public class Townsfolk
 {
-    public const int MaxVillagers = 8;
+    // Up to 8 people work in the buildings, and up to 6 more live in houses.
+    public const int MaxWorkers = 8;
+    public const int MaxResidents = 6;
+    public const int MaxVillagers = MaxWorkers + MaxResidents;
     public const int LookCount = 6;
+
+    // How often villagers choose a road when they can: 85% of the time.
+    private const double RoadLove = 0.85;
 
     private readonly List<Villager> _villagers = new();
     private readonly Random _random;
@@ -62,10 +69,11 @@ public class Townsfolk
         _random = random ?? new Random();
     }
 
-    // Two villagers per building, up to 8. At night only a quarter of them is still out.
+    // Two villagers per building and one per house. At night only a quarter of them is still out.
     public static int CountFor(Town town, DayPhase phase)
     {
-        int count = Math.Min(MaxVillagers, town.Buildings.Count * 2);
+        int houses = town.CountOf(BuildingType.House);
+        int count = Math.Min(MaxWorkers, (town.Buildings.Count - houses) * 2) + Math.Min(MaxResidents, houses);
         return phase == DayPhase.Night ? (count + 3) / 4 : count;
     }
 
@@ -113,6 +121,13 @@ public class Townsfolk
             options.Remove(villager.Previous);
         }
 
+        // Nobody likes wet shoes: most of the time they take the road, if there is one.
+        var roads = options.Where(town.HasRoad).ToList();
+        if (roads.Count > 0 && _random.NextDouble() < RoadLove)
+        {
+            options = roads;
+        }
+
         if (options.Count == 0)
         {
             villager.StandStill();
@@ -123,8 +138,9 @@ public class Townsfolk
         }
     }
 
-    // Villagers walk on free grass only: no water, no buildings, no trees, bushes or rocks.
-    private static bool CanWalkOn(Town town, GridPosition position) => town.CanPlaceAt(position);
+    // Villagers walk on roads and free grass: no water, no buildings, no trees, bushes or rocks.
+    private static bool CanWalkOn(Town town, GridPosition position) =>
+        town.HasRoad(position) || town.CanPlaceAt(position);
 
     // The free tiles next to this one where no other villager stands.
     private IEnumerable<GridPosition> FreeNeighbours(Town town, GridPosition p)

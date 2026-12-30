@@ -13,10 +13,17 @@ public class Town
     // Farms: 30 → 45 → 60 → 75 …
     public const double CopyCostStep = 0.5;
 
+    // What one road tile costs. Removing it gives all of it back.
+    public const int RoadCost = 5;
+
+    // Better roads need at least this many buildings (houses don't count).
+    public const int BuildingsForBetterRoads = 3;
+
     // Private lists: only the Town can change them.
     private readonly List<Quest> _quests = new();
     private readonly List<Building> _buildings = new();
     private readonly List<Obstacle> _obstacles = new();
+    private readonly HashSet<GridPosition> _roads = new();
     private readonly List<Habit> _habits = new();
     private readonly HashSet<Perk> _perks = new();
     private readonly HashSet<Achievement> _claimed = new();
@@ -37,6 +44,7 @@ public class Town
     public IReadOnlyList<Quest> Quests => _quests;
     public IReadOnlyList<Building> Buildings => _buildings;
     public IReadOnlyList<Obstacle> Obstacles => _obstacles;
+    public IReadOnlyCollection<GridPosition> Roads => _roads;
     public IReadOnlyList<Habit> Habits => _habits;
     public IReadOnlyCollection<Perk> Perks => _perks;
     public IReadOnlyCollection<Achievement> Claimed => _claimed;
@@ -257,11 +265,12 @@ public class Town
 
     // ---------- Buildings: placing ----------
 
-    // True if a building may stand here: on the map, not water, no building and no tree/bush/rock.
+    // True if a building may stand here: on the map, not water, no building, no tree/bush/rock and no road.
     public bool CanPlaceAt(GridPosition position) =>
         Map.IsBuildableGround(position) &&
         BuildingAt(position) is null &&
-        ObstacleAt(position) is null;
+        ObstacleAt(position) is null &&
+        !HasRoad(position);
 
     // Every free tile, e.g. to light them up in placement mode.
     public IEnumerable<GridPosition> FreePositions() => Map.AllPositions().Where(CanPlaceAt);
@@ -270,8 +279,14 @@ public class Town
 
     // What the next building of this type costs. Grows with each copy you own,
     // and is 25% cheaper while a Market "build discount" is waiting.
+    // Houses always cost the same, so you can build whole streets of them.
     public int BuildCost(BuildingType type)
     {
+        if (type == BuildingType.House)
+        {
+            return Building.BaseCostFor(type);
+        }
+
         double cost = Building.BaseCostFor(type) * (1 + CopyCostStep * CountOf(type));
 
         if (_market.BuildDiscounts > 0)
@@ -285,7 +300,8 @@ public class Town
     public bool CanAfford(BuildingType type) => Gold >= BuildCost(type);
 
     // Pays the gold and puts a new level-1 building on the tile.
-    public Building Build(BuildingType type, GridPosition position)
+    // turned: true builds it facing the other way. look: which picture (only for houses).
+    public Building Build(BuildingType type, GridPosition position, bool turned = false, int look = 0)
     {
         if (!CanPlaceAt(position))
         {
@@ -299,8 +315,14 @@ public class Town
         }
 
         Gold -= cost;
-        _market.UseBuildDiscount();   // uses the discount if there was one
-        var building = new Building(type, position);
+
+        // Uses the Market's discount if there was one. A cheap house doesn't waste it.
+        if (type != BuildingType.House)
+        {
+            _market.UseBuildDiscount();
+        }
+
+        var building = new Building(type, position, turned, look);
 
         // A new farm needs a day to grow: its first harvest is ready tomorrow.
         if (building.Produces)
@@ -309,7 +331,29 @@ public class Town
         }
 
         _buildings.Add(building);
+        ImproveRoads();
         return building;
+    }
+
+    // ---------- Houses ----------
+
+    // Gives a house the next picture. Free.
+    public void ChangeHouseLook(Guid buildingId) => GetHouse(buildingId).ChangeLook();
+
+    // Takes a house away and gives all its gold back, so you can rebuild your streets as you like.
+    public void RemoveHouse(Guid buildingId)
+    {
+        var house = GetHouse(buildingId);
+        _buildings.Remove(house);
+        Gold += BuildCost(BuildingType.House);
+    }
+
+    private Building GetHouse(Guid buildingId)
+    {
+        var building = GetBuilding(buildingId);
+        return building.Type == BuildingType.House
+            ? building
+            : throw new InvalidOperationException($"Your {building.Type} is not a house.");
     }
 
     // ---------- Buildings: moving and upgrading ----------
@@ -330,6 +374,61 @@ public class Town
         }
 
         building.MoveTo(to);
+    }
+
+    // Turns a building around, so it faces the other way. Turning is free.
+    public void TurnBuilding(Guid buildingId) => GetBuilding(buildingId).Turn();
+
+    // ---------- Roads ----------
+
+    // How good the roads look: 1 = dirt, 5 = fine stone slabs.
+    // It never goes down again, not even when you build something new at level 1.
+    public int RoadLevel { get; private set; } = 1;
+
+    // The level that all buildings have reached together: the lowest one counts. Houses don't.
+    public int SharedBuildingLevel
+    {
+        get
+        {
+            var levels = _buildings.Where(b => b.HasLevels).Select(b => b.Level).ToList();
+            return levels.Count >= BuildingsForBetterRoads ? levels.Min() : 1;
+        }
+    }
+
+    // Called after building and upgrading.
+    private void ImproveRoads()
+    {
+        RoadLevel = Math.Max(RoadLevel, SharedBuildingLevel);
+    }
+
+    public bool HasRoad(GridPosition position) => _roads.Contains(position);
+
+    // Pays the gold and puts a road on a free tile.
+    public void BuildRoad(GridPosition position)
+    {
+        if (!CanPlaceAt(position))
+        {
+            throw new InvalidOperationException("You can't put a road there. Pick a free grass tile.");
+        }
+
+        if (Gold < RoadCost)
+        {
+            throw new InvalidOperationException($"Not enough gold: a road tile costs {RoadCost}, you have {Gold}.");
+        }
+
+        Gold -= RoadCost;
+        _roads.Add(position);
+    }
+
+    // Takes a road tile away and gives its gold back, so trying things out costs nothing.
+    public void RemoveRoad(GridPosition position)
+    {
+        if (!_roads.Remove(position))
+        {
+            throw new InvalidOperationException("There is no road on this tile.");
+        }
+
+        Gold += RoadCost;
     }
 
     // True if the building isn't maxed and the town has enough gold.
@@ -356,6 +455,7 @@ public class Town
 
         Gold -= cost;
         building.Upgrade();
+        ImproveRoads();
     }
 
     // ---------- Achievements and titles (claimed at the Castle) ----------
@@ -371,13 +471,13 @@ public class Town
         {
             Achievement.FirstSteps or Achievement.Diligent or Achievement.Legendary =>
                 _quests.Count(q => q.IsCompleted),
-            Achievement.Builder => _buildings.Count,
+            Achievement.Builder => _buildings.Count(b => b.HasLevels),
             Achievement.Woodcutter => ObstaclesCleared,
             Achievement.Steadfast => BestHabitStreak,
             Achievement.Farmer => HarvestsCollected,
             Achievement.Brave => _quests.Count(q => q.IsCompleted && q.Size == QuestSize.Big),
             Achievement.TamerOfTheWild => ObstaclesCleared > 0 && _obstacles.Count == 0 ? 1 : 0,
-            Achievement.Magnificent => Enum.GetValues<BuildingType>()
+            Achievement.Magnificent => Building.TypesWithLevels
                 .Count(type => _buildings.Any(b => b.Type == type && b.IsMaxLevel)),
             Achievement.Focused => PomodorosCompleted,
             _ => 0
@@ -737,7 +837,9 @@ public class Town
         PomodorosCompleted,
         FocusMinutesTotal,
         _announced.ToList(),
-        LastGreeting);
+        LastGreeting,
+        _roads.Select(r => new RoadSnapshot(r.X, r.Y)).ToList(),
+        RoadLevel);
 
     // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
@@ -828,6 +930,20 @@ public class Town
             }
         }
 
+        // Roads come last: broken data (off the map, or under a building or tree) is skipped.
+        foreach (var road in data.Roads ?? new List<RoadSnapshot>())
+        {
+            var position = new GridPosition(road.X, road.Y);
+            if (town.CanPlaceAt(position))
+            {
+                town._roads.Add(position);
+            }
+        }
+
+        // Older saves start at 1 and then get what their buildings have already earned.
+        town.RoadLevel = Math.Clamp(data.RoadLevel, 1, Building.MaxLevel);
+        town.ImproveRoads();
+
         // Achievements already celebrated. Saves from before version 13 never celebrated anything,
         // so everything they have already reached counts as celebrated (no flood of old celebrations).
         if (data.Version < 13)
@@ -852,10 +968,15 @@ public class Town
     public GridPosition? FindFreePositionNearCenter()
     {
         double center = (Map.Size - 1) / 2.0;
-
-        return FreePositions()
-            .OrderBy(p => Math.Abs(p.X - center) + Math.Abs(p.Y - center))
-            .Select(p => (GridPosition?)p)
-            .FirstOrDefault();
+        return FindFreePosition(center, center);
     }
+
+    // The free tile closest to another tile, or null if the map is full.
+    public GridPosition? FindFreePositionNear(GridPosition position) =>
+        FindFreePosition(position.X, position.Y);
+
+    private GridPosition? FindFreePosition(double x, double y) => FreePositions()
+        .OrderBy(p => Math.Abs(p.X - x) + Math.Abs(p.Y - y))
+        .Select(p => (GridPosition?)p)
+        .FirstOrDefault();
 }

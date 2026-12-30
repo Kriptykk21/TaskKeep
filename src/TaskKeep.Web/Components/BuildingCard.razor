@@ -4,7 +4,7 @@
     @if (!imageMissing)
     {
         <div class="building-art">
-            <img src="@ImagePath"
+            <img class="@(Building.IsTurned ? "mirrored" : "")" src="@BuildingArt.Image(Building)"
                  alt="@Building.Type at level @Building.Level"
                  @onerror="() => imageMissing = true" />
         </div>
@@ -14,24 +14,27 @@
         <h3>@Building.Type</h3>
         <p class="building-desc">@Description</p>
 
-        <div class="level-pips">
-            @for (var i = 1; i <= Building.MaxLevel; i++)
-            {
-                <span class="pip @(i <= Building.Level ? "filled" : "")"></span>
-            }
-        </div>
+        @if (Building.HasLevels)
+        {
+            <div class="level-pips">
+                @for (var i = 1; i <= Building.MaxLevel; i++)
+                {
+                    <span class="pip @(i <= Building.Level ? "filled" : "")"></span>
+                }
+            </div>
 
-        @if (Building.IsMaxLevel)
-        {
-            <p class="building-max">Fully upgraded</p>
-        }
-        else
-        {
-            <button class="btn"
-                    disabled="@(!CanUpgrade)"
-                    @onclick="() => OnUpgrade.InvokeAsync(Building)">
-                Upgrade for @Building.NextUpgradeCost gold
-            </button>
+            @if (Building.IsMaxLevel)
+            {
+                <p class="building-max">Fully upgraded</p>
+            }
+            else
+            {
+                <button class="btn"
+                        disabled="@(!CanUpgrade)"
+                        @onclick="() => OnUpgrade.InvokeAsync(Building)">
+                    Upgrade for @Building.NextUpgradeCost gold
+                </button>
+            }
         }
     </div>
 </div>
@@ -45,10 +48,6 @@
     // Becomes true if the picture file isn't found (e.g. on the live site before the art is allowed on GitHub).
     private bool imageMissing;
 
-    // e.g. "images/buildings/farm-3.webp" (no leading slash, because of the /TaskKeep/ base path)
-    private string ImagePath =>
-        $"images/buildings/{Building.Type.ToString().ToLowerInvariant()}-{Building.Level}.webp";
-
     private string Description => Building.Type switch
     {
         BuildingType.Farm => "Feeds your people. Every kingdom starts in the fields.",
@@ -57,6 +56,7 @@
         BuildingType.Market => "Traders gather here to sell their goods.",
         BuildingType.Castle => "The seat of your rule. Grows from a watchtower to a fortress.",
         BuildingType.Library => "Quiet rooms full of books. A place to focus.",
+        BuildingType.House => "A cosy home. One more villager walks through your town.",
         _ => ""
     };
 }

@@ -10,14 +10,29 @@
 
     <h2 class="sheet-title">Build</h2>
 
-    @if (!Town.FreePositions().Any())
+    @if (isFull)
     {
         <p class="empty">Your town is full. Move or upgrade buildings instead.</p>
     }
-    else
-    {
-        <div class="build-list">
-            @foreach (var type in Enum.GetValues<BuildingType>())
+
+    <div class="build-list">
+        @* Roads can also be removed there, so this works in a full town too. *@
+        <button type="button" class="build-option" @onclick="() => OnRoads.InvokeAsync()">
+            <span class="build-pic">
+                <svg class="build-road roads-@Town.RoadLevel" viewBox="0 0 64 40" aria-hidden="true">
+                    <path class="road-edge" d="M8 32L32 20L56 32M32 20L56 8" />
+                    <path class="road-dirt" d="M8 32L32 20L56 32M32 20L56 8" />
+                </svg>
+            </span>
+            <span class="build-name">Roads</span>
+            <span class="build-owned">@RoadHint</span>
+            <span class="build-cost">🪙 @Town.RoadCost</span>
+        </button>
+
+        @if (!isFull)
+        {
+            @* Houses first: they are built the most *@
+            @foreach (var type in Enum.GetValues<BuildingType>().OrderByDescending(t => t == BuildingType.House))
             {
                 var cost = Town.BuildCost(type);
 
@@ -28,7 +43,7 @@
                     <span class="build-pic">
                         @if (!missingImages.Contains(type))
                         {
-                            <img src="@ImagePath(type)" alt=""
+                            <img src="@BuildingArt.Image(type, 1)" alt=""
                                  @onerror="() => missingImages.Add(type)" />
                         }
                     </span>
@@ -37,8 +52,8 @@
                     <span class="build-cost">🪙 @cost</span>
                 </button>
             }
-        </div>
-    }
+        }
+    </div>
 </div>
 
 @code {
@@ -46,11 +61,15 @@
 
     // Called with the type the player picked.
     [Parameter] public EventCallback<BuildingType> OnPick { get; set; }
+    [Parameter] public EventCallback OnRoads { get; set; }   // the player picked "Roads"
     [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool isFull => !Town.FreePositions().Any();
 
     private readonly HashSet<BuildingType> missingImages = new();
 
-    // Every type shows its level-1 picture in the menu.
-    private static string ImagePath(BuildingType type) =>
-        $"images/buildings/{type.ToString().ToLowerInvariant()}-1.webp";
+    // What the player has to do for better roads.
+    private string RoadHint => Town.RoadLevel >= Building.MaxLevel
+        ? $"{RoadText.Name(Town.RoadLevel)}: the finest in the land"
+        : $"{RoadText.Name(Town.RoadLevel)}. Bring {(Town.Buildings.Count(b => b.HasLevels) < Town.BuildingsForBetterRoads ? $"at least {Town.BuildingsForBetterRoads}" : "all")} buildings to level {Town.RoadLevel + 1} for better roads";
 }

@@ -26,6 +26,9 @@
             }
         }
 
+        @* The roads: flat on the ground, so everything else is drawn over them. *@
+        <RoadLayer Town="Town" Iso="iso" />
+
         @* 4. Everything standing on the land, tile by tile from back to front, so the front overlaps the back. *@
         @foreach (var position in TilesBackToFront)
         {
@@ -50,7 +53,7 @@
                     <div @key="@(building.Id == PopId ? $"{building.Id}-{PopKey}" : building.Id.ToString())"
                          class="building-label @(building.Id == PopId ? "pop" : "")"
                          style="@iso.LabelStyle(position) @Layer(position)">
-                        @building.Type @building.Level
+                        @building.Type @(building.HasLevels ? building.Level : "")
                     </div>
                 }
                 else
@@ -65,9 +68,9 @@
 
                     @* The key changes with every pop, so Blazor makes a new picture and the bounce plays again. *@
                     <img @key="@(popping ? $"{building.Id}-{PopKey}" : building.Id.ToString())"
-                         class="town-building @(building.Id == MovingId ? "is-moving" : "") @(popping ? "pop" : "")"
-                         src="@ImageFor(building.Type, building.Level)"
-                         style="@iso.BuildingStyle(position) @Layer(position)" alt=""
+                         class="town-building @(building.Id == MovingId ? "is-moving" : "") @(popping ? "pop" : "") @(building.IsTurned ? "turned" : "")"
+                         src="@BuildingArt.Image(building)"
+                         style="@iso.BuildingStyle(position, BuildingArt.FitFor(building.Type, building.Level), building.IsTurned) @Layer(position)" alt=""
                          @onerror="() => missingImages.Add(building.Id)" />
                 }
             }
@@ -106,10 +109,27 @@
                 }
                 else
                 {
-                    <img class="town-building ghost-building @(ok ? "ok" : "bad")"
-                         src="@ImageFor(ghostType, GhostLevel)" style="@iso.BuildingStyle(ghost)" alt=""
+                    <img class="town-building ghost-building @(ok ? "ok" : "bad") @(GhostTurned ? "turned" : "")"
+                         src="@BuildingArt.Image(ghostType, GhostLevel, GhostLook)"
+                         style="@iso.BuildingStyle(ghost, BuildingArt.FitFor(ghostType, GhostLevel), GhostTurned)" alt=""
                          @onerror="() => ghostMissing = true" />
                 }
+            }
+        }
+        else if (RoadMode == RoadTool.Build)
+        {
+            @* 7a. Road mode: the free tiles glow… *@
+            @foreach (var position in Town.FreePositions())
+            {
+                <div class="tile-free" style="@iso.TileFaceStyle(position)"></div>
+            }
+        }
+        else if (RoadMode == RoadTool.Remove)
+        {
+            @* …or, when removing, the roads glow red. *@
+            @foreach (var position in Town.Roads)
+            {
+                <div class="tile-free tile-remove" style="@iso.TileFaceStyle(position)"></div>
             }
         }
         else
@@ -173,6 +193,15 @@
              @onpointerup="PointerUp"
              @onpointercancel="() => dragging = false"></div>
     }
+    else if (RoadMode is not null)
+    {
+        @* The same layer for painting roads *@
+        <div class="place-layer"
+             @onpointerdown="RoadDown"
+             @onpointermove="RoadMove"
+             @onpointerup="RoadUp"
+             @onpointercancel="RoadCancel"></div>
+    }
 </div>
 
 @code {
@@ -201,6 +230,8 @@
     // What the ghost looks like: the type and level of the building being placed or moved.
     [Parameter] public BuildingType? GhostType { get; set; }
     [Parameter] public int GhostLevel { get; set; } = 1;
+    [Parameter] public bool GhostTurned { get; set; }
+    [Parameter] public int GhostLook { get; set; }   // which house picture
 
     // The building being moved (it is drawn faded at its old spot), or null when building something new.
     [Parameter] public Guid? MovingId { get; set; }
@@ -211,6 +242,14 @@
 
     // A mouse click places the building right away. On a phone, the player confirms with a button instead.
     [Parameter] public EventCallback<GridPosition> OnTileSelected { get; set; }
+
+    // ---------- Road mode ----------
+    // Building or removing roads, or null when not working on roads.
+    [Parameter] public RoadTool? RoadMode { get; set; }
+
+    // Called for every tile the finger or mouse passes over, and once when it is lifted.
+    [Parameter] public EventCallback<GridPosition> OnRoadTile { get; set; }
+    [Parameter] public EventCallback OnRoadDone { get; set; }
 
     // ---------- Layout ----------
     private IsoLayout iso = new(TownMap.DefaultSize);
@@ -308,6 +347,103 @@
         }
     }
 
+    // ---------- Painting roads ----------
+    private readonly HashSet<long> fingers = new();   // everything pressed right now
+    private bool painting;
+    private GridPosition? startTile;                  // where the finger touched the land
+    private GridPosition? lastTile;                   // the last tile we painted
+
+    private async Task RoadDown(PointerEventArgs e)
+    {
+        // Only the left mouse button paints; the others drag the map.
+        if (e.PointerType == "mouse" && e.Button != 0)
+        {
+            return;
+        }
+
+        fingers.Add(e.PointerId);
+        startTile = null;
+        lastTile = null;
+
+        // Two fingers move and zoom the map, so they don't paint.
+        painting = fingers.Count == 1;
+
+        if (!painting)
+        {
+            return;
+        }
+
+        if (e.PointerType == "mouse")
+        {
+            await PaintTo(e);
+        }
+        else
+        {
+            // A finger paints when it moves or lifts, not right away: maybe a second finger is coming.
+            // Only remember where it started, so a quick swipe doesn't miss the first tile.
+            startTile = await TileUnder(e);
+        }
+    }
+
+    private async Task RoadMove(PointerEventArgs e)
+    {
+        if (painting && fingers.Contains(e.PointerId))
+        {
+            await PaintTo(e);
+        }
+    }
+
+    private async Task RoadUp(PointerEventArgs e)
+    {
+        if (!fingers.Remove(e.PointerId) || !painting)
+        {
+            return;
+        }
+
+        await PaintTo(e);
+        painting = false;
+        await OnRoadDone.InvokeAsync();
+    }
+
+    private async Task RoadCancel(PointerEventArgs e)
+    {
+        fingers.Remove(e.PointerId);
+
+        if (painting)
+        {
+            painting = false;
+            await OnRoadDone.InvokeAsync();
+        }
+    }
+
+    // Paints the tile under the pointer, and the tiles in between when it moved fast.
+    private async Task PaintTo(PointerEventArgs e)
+    {
+        if (await TileUnder(e) is not GridPosition target || target == lastTile || !painting)
+        {
+            return;
+        }
+
+        var tile = lastTile ?? startTile ?? target;
+        startTile = null;
+        lastTile = target;
+
+        // Go there step by step, first along X and then along Y, so the road has no holes.
+        while (true)
+        {
+            await OnRoadTile.InvokeAsync(tile);
+
+            if (tile == target)
+            {
+                break;
+            }
+
+            tile = tile.X != target.X
+                ? tile with { X = tile.X + Math.Sign(target.X - tile.X) }
+                : tile with { Y = tile.Y + Math.Sign(target.Y - tile.Y) };
+        }
+    }
+
     // Which tile of the land is under the mouse or finger? null when it's outside the land.
     private async Task<GridPosition?> TileUnder(PointerEventArgs e)
     {
@@ -341,7 +477,4 @@
     private bool waterMissing;
     private bool ghostMissing;
     private readonly HashSet<Guid> missingImages = new();
-
-    private static string ImageFor(BuildingType type, int level) =>
-        $"images/buildings/{type.ToString().ToLowerInvariant()}-{level}.webp";
 }

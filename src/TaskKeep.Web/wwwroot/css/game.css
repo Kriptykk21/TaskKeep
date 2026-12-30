@@ -485,7 +485,8 @@ input {
     overflow: hidden;
     background-color: #a6ab3a; /* plain grass colour if the pattern picture is missing */
     background-image: url("../images/buildings/grass-pattern.webp");
-    --map-w: min(100vw, 560px); /* how wide the land is on screen */
+    /* How wide the land is on screen: the full width of a phone. On a computer, as big as fits under the banner. */
+    --map-w: clamp(min(100vw, 560px), calc((100dvh - 190px) * 1.3), min(100vw, 1000px));
     --tile: calc(var(--map-w) / var(--tiles)); /* width of one tile on screen */
     --scene-h: calc(var(--map-w) * var(--ratio));
     --scene-top: max(84px, calc(50dvh - var(--scene-h) / 2)); /* centred, but below the banner */
@@ -494,6 +495,9 @@ input {
     background-position: 50% calc(var(--scene-top) + var(--map-w) * var(--face-top));
     /* The camera in taskkeep.js handles dragging and pinching, so the browser shouldn't scroll or zoom */
     touch-action: none;
+    /* Dragging the town must not select the pictures in blue */
+    -webkit-user-select: none;
+    user-select: none;
     cursor: grab;
 }
 
@@ -535,13 +539,20 @@ input {
 }
 
 .town-building {
+    --facing: 1;
     position: absolute;
-    transform: translate(-50%, -100%);
+    transform: translate(-50%, -100%) scaleX(var(--facing));
     pointer-events: none;
 }
 
+    /* Turned around: the picture is mirrored */
+    .town-building.turned {
+        --facing: -1;
+    }
+
 /* Small name tag when a building picture is missing */
 .building-label {
+    --facing: 1;
     position: absolute;
     transform: translate(-50%, -100%);
     padding: 2px 6px;
@@ -2060,23 +2071,23 @@ input {
 
 @keyframes building-pop {
     0% {
-        transform: translate(-50%, -100%) scale(1, 1);
+        transform: translate(-50%, -100%) scale(calc(var(--facing) * 1), 1);
     }
 
     25% {
-        transform: translate(-50%, -100%) scale(1.1, 0.88);
+        transform: translate(-50%, -100%) scale(calc(var(--facing) * 1.1), 0.88);
     }
 
     55% {
-        transform: translate(-50%, -100%) scale(0.95, 1.07);
+        transform: translate(-50%, -100%) scale(calc(var(--facing) * 0.95), 1.07);
     }
 
     80% {
-        transform: translate(-50%, -100%) scale(1.02, 0.98);
+        transform: translate(-50%, -100%) scale(calc(var(--facing) * 1.02), 0.98);
     }
 
     100% {
-        transform: translate(-50%, -100%) scale(1, 1);
+        transform: translate(-50%, -100%) scale(calc(var(--facing) * 1), 1);
     }
 }
 
@@ -3284,6 +3295,138 @@ input {
         background: #d8c9ae;
         cursor: not-allowed;
     }
+
+/* ---------- Roads ---------- */
+/* Drawn by RoadLayer.razor. The widths are in tiles: 0.5 = half a tile. */
+
+.town-roads {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+    .road-edge {
+        fill: var(--edge);
+        stroke: var(--edge);
+        stroke-width: .68;
+    }
+
+    .road-dirt {
+        fill: var(--ground);
+        stroke: var(--ground);
+        stroke-width: .58;
+    }
+
+    .road-worn {
+        fill: none;
+        stroke: #c79371;
+        stroke-width: .26;
+    }
+
+        .road-worn.filled {
+            fill: #c79371;
+        }
+
+    .stone-light {
+        fill: var(--stone-light);
+    }
+
+    .stone-dark {
+        fill: var(--stone-dark);
+    }
+
+/* The colours of the five kinds of roads */
+.town-roads,
+.build-road {
+    --edge: #8a5236;
+    --ground: #b9805d;
+}
+
+.roads-2 {
+    --ground: #bd8a68;
+    --stone-light: #d9b596;
+    --stone-dark: #996548;
+}
+
+.roads-3 {
+    --edge: #7d6a58;
+    --ground: #b8a68e;
+    --stone-light: #d6c8b2;
+    --stone-dark: #8f7f6c;
+}
+
+.roads-4 {
+    --edge: #4a4358;
+    --ground: #655f75;
+    --stone-light: #9c97ab;
+    --stone-dark: #857f96;
+}
+
+.roads-5 {
+    --edge: #6b5a48;
+    --ground: #a08e74;
+    --stone-light: #e6dac0;
+    --stone-dark: #d3c4a5;
+}
+
+    .road-pebbles {
+        fill: #a56b4a;
+        stroke: #8a5236;
+        stroke-width: 4;
+    }
+
+/* The little picture in the Build menu */
+.build-road {
+    width: 64px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+    .build-road path {
+        fill: none;
+    }
+
+    .build-road .road-edge {
+        stroke-width: 15;
+    }
+
+    .build-road .road-dirt {
+        stroke-width: 10;
+    }
+
+/* Removing: the roads glow red */
+.tile-remove {
+    background: rgba(230, 70, 50, .4);
+}
+
+/* The text gets its own line when the buttons need the space (on a phone) */
+.placement-bar {
+    flex-wrap: wrap;
+}
+
+    .placement-bar > span {
+        flex: 1 1 150px;
+    }
+
+/* The switched-on button in the bar */
+.placement-bar .chosen {
+    color: var(--wood);
+    background: var(--parchment);
+    box-shadow: inset 0 0 0 2px var(--red);
+}
+
+/* The picture of a turned building in its panel */
+.mirrored {
+    transform: scaleX(-1);
+}
+
+/* Move and Turn next to each other in a building's panel */
+.sheet-actions {
+    display: flex;
+    gap: 10px;
+}
 
 /* ---------- Loading screen ---------- */
 /* It is in index.html and shows only while Blazor is really loading.

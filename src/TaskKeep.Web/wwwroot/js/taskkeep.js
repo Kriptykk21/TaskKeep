@@ -4,8 +4,9 @@
 // it changes many times per second, and doing it in C# would make Blazor redraw
 // the whole town each time. Here it only changes one CSS transform.
 (function () {
-    const MIN_ZOOM = 0.7;
-    const MAX_ZOOM = 2.5;
+    const MAX_ZOOM = 2.5;     // for the 8 × 8 land; bigger land can be zoomed in further
+    const EDGE = 70;          // how far (in pixels) the edge of the town may be pulled into the screen
+    const TOP_BAR = 84;       // the space the banner needs at the top
     const DRAG_THRESHOLD = 6; // pixels a finger or mouse must move before it counts as dragging
 
     const camera = { x: 0, y: 0, zoom: 1 };
@@ -29,7 +30,7 @@
             `translateX(-50%) translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`;
 
         const style = getComputedStyle(field);
-        const tiles = parseFloat(style.getPropertyValue('--tiles')) || 8;
+        const tiles = tileCount();
         const faceTop = parseFloat(style.getPropertyValue('--face-top')) || 0;
         const width = scene.offsetWidth;                // width before zooming
         const sceneRect = scene.getBoundingClientRect(); // where it is after moving and zooming
@@ -42,17 +43,51 @@
             `${sceneRect.top - fieldRect.top + width * faceTop * camera.zoom}px`;
     }
 
-    // Don't let the town drift completely off the screen.
+    // How many tiles wide the land is (TownScene.razor writes it into the page).
+    function tileCount() {
+        return parseFloat(getComputedStyle(field).getPropertyValue('--tiles')) || 8;
+    }
+
+    // Zooming out stops when the whole town fits on the screen. At zoom 1 it already does;
+    // only on a very low screen (a phone held sideways) it has to be a bit smaller.
+    function minZoom() {
+        return Math.min(1, (field.clientHeight - TOP_BAR - 20) / scene.offsetHeight);
+    }
+
+    function maxZoom() {
+        return MAX_ZOOM * tileCount() / 8;
+    }
+
+    // Dragging stops at the edge of the town.
     function keepInView() {
-        const w = scene.offsetWidth * camera.zoom;
-        const h = scene.offsetHeight * camera.zoom;
-        camera.x = clamp(camera.x, -w, w);
-        camera.y = clamp(camera.y, -h, h);
+        const left = keepSide(scene.offsetLeft - scene.offsetWidth / 2 + camera.x,
+            scene.offsetWidth * camera.zoom, field.clientWidth, EDGE);
+        const top = keepSide(scene.offsetTop + camera.y,
+            scene.offsetHeight * camera.zoom, field.clientHeight, TOP_BAR);
+
+        camera.x = left - (scene.offsetLeft - scene.offsetWidth / 2);
+        camera.y = top - scene.offsetTop;
+    }
+
+    // One direction of keepInView: where the town may start, if it is this long and the screen that long.
+    // A small town stays completely on the screen; a big one always covers it (except for the margin).
+    function keepSide(start, townLength, screenLength, margin) {
+        const a = margin;
+        const b = screenLength - margin - townLength;
+        return clamp(start, Math.min(a, b), Math.max(a, b));
+    }
+
+    // After the screen changed (turned phone, resized window): back inside the limits.
+    function fitAndApply() {
+        if (!field || !scene) return;
+        camera.zoom = clamp(camera.zoom, minZoom(), maxZoom());
+        keepInView();
+        apply();
     }
 
     // Zooms so that the point under (screenX, screenY) stays under the finger or mouse.
     function zoomAt(screenX, screenY, newZoom) {
-        newZoom = clamp(newZoom, MIN_ZOOM, MAX_ZOOM);
+        newZoom = clamp(newZoom, minZoom(), maxZoom());
         const rect = scene.getBoundingClientRect();
         const factor = 1 - newZoom / camera.zoom;
         camera.x += (screenX - rect.left) * factor;
@@ -569,11 +604,11 @@
                 window.addEventListener('pointerup', onPointerUp);
                 window.addEventListener('pointercancel', onPointerUp);
                 window.addEventListener('click', onClickCapture, true);
-                window.addEventListener('resize', apply);
+                window.addEventListener('resize', fitAndApply);
                 windowListenersAdded = true;
             }
 
-            apply();
+            fitAndApply();
         },
 
         // Called by the 🧭 button: back to the start view.
@@ -581,7 +616,7 @@
             camera.x = 0;
             camera.y = 0;
             camera.zoom = 1;
-            apply();
+            fitAndApply();
         }
     };
 })();

@@ -10,6 +10,9 @@ namespace TaskKeep.Core.Buildings;
 public class Building
 {
     public const int MaxLevel = 5;
+
+    // How many different pictures there are for a House.
+    public const int HouseLooks = 6;
     private const double CostGrowth = 1.5;
 
     // Every building gets its own ID, so two Farms can be told apart.
@@ -23,7 +26,22 @@ public class Building
     // Where the building stands on the map.
     public GridPosition Position { get; private set; }
 
-    public bool IsMaxLevel => Level >= MaxLevel;
+    // True when the building is turned around: its picture is drawn mirrored.
+    public bool IsTurned { get; private set; }
+
+    // Which of the house pictures to show (0 to 5). Other buildings always have look 0.
+    public int Look { get; private set; }
+
+    // Houses are only there to live in: they have no levels.
+    public bool HasLevels => TypeHasLevels(Type);
+
+    public static bool TypeHasLevels(BuildingType type) => type != BuildingType.House;
+
+    // The buildings with a job and five levels: everything except houses.
+    public static IEnumerable<BuildingType> TypesWithLevels =>
+        Enum.GetValues<BuildingType>().Where(TypeHasLevels);
+
+    public bool IsMaxLevel => !HasLevels || Level >= MaxLevel;
 
     // ---------- Daily harvest ----------
 
@@ -56,6 +74,7 @@ public class Building
         BuildingType.Market => 80,
         BuildingType.Castle => 200,
         BuildingType.Library => 70,
+        BuildingType.House => 20,
         _ => 0
     };
 
@@ -65,10 +84,12 @@ public class Building
         ? null
         : (int)Math.Round(BaseCost * Math.Pow(CostGrowth, Level), MidpointRounding.AwayFromZero);
 
-    public Building(BuildingType type, GridPosition position)
+    public Building(BuildingType type, GridPosition position, bool turned = false, int look = 0)
     {
         Type = type;
         Position = position;
+        IsTurned = turned;
+        Look = ValidLook(type, look);
     }
 
     // Raises the level by one. Paying for it is the Town's job, not the Building's.
@@ -88,16 +109,31 @@ public class Building
         Position = position;
     }
 
+    // Turns the building around (and back again the next time).
+    public void Turn()
+    {
+        IsTurned = !IsTurned;
+    }
+
+    // Shows the next house picture, and after the last one the first again.
+    public void ChangeLook()
+    {
+        Look = ValidLook(Type, Look + 1);
+    }
+
+    private static int ValidLook(BuildingType type, int look) =>
+        type == BuildingType.House ? Math.Abs(look % HouseLooks) : 0;
+
     // Copy this building into save data.
-    public BuildingSnapshot ToSnapshot() => new(Type, Level, Id, Position.X, Position.Y, LastHarvest);
+    public BuildingSnapshot ToSnapshot() => new(Type, Level, Id, Position.X, Position.Y, LastHarvest, IsTurned, Look);
 
     // Rebuild a building from save data. Clamp keeps broken saves inside 1–5.
     // The Town checks afterwards that the position is really free.
     public static Building FromSnapshot(BuildingSnapshot data) =>
-        new(data.Type, new GridPosition(data.X, data.Y))
+        new(data.Type, new GridPosition(data.X, data.Y), data.Turned, data.Look)
         {
             Id = data.Id == Guid.Empty ? Guid.NewGuid() : data.Id,
-            Level = Math.Clamp(data.Level, 1, MaxLevel),
+            Level = TypeHasLevels(data.Type) ? Math.Clamp(data.Level, 1, MaxLevel) : 1,
             LastHarvest = data.LastHarvest?.Date
         };
 }
