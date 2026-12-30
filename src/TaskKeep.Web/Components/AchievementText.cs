@@ -18,7 +18,40 @@ public static class AchievementText
         Achievement.Legendary => "Legendary",
         Achievement.Magnificent => "Magnificent",
         Achievement.Focused => "Focused",
+        Achievement.Neighbourly => "Good neighbours",
+        Achievement.Pathfinder => "Pathfinder",
+        Achievement.Roadmaster => "Roadmaster",
+        Achievement.Lakekeeper => "Lakekeeper",
+        Achievement.Explorer => "Explorer",
+        Achievement.Great => "A great kingdom",
+        Achievement.Punctual => "Right on time",
+        Achievement.Honest => "Honest",
+        Achievement.Unshakable => "Unshakable",
+        Achievement.Wise => "Wise",
         _ => a.ToString()
+    };
+
+    // The groups in the Chronicle, each from easy to hard.
+    public static IReadOnlyList<(string Name, Achievement[] Achievements)> Groups { get; } = new[]
+    {
+        ("Quests", new[]
+        {
+            Achievement.FirstSteps, Achievement.Diligent, Achievement.Punctual, Achievement.Honest,
+            Achievement.Brave, Achievement.Legendary
+        }),
+        ("Habits and focus", new[]
+        {
+            Achievement.Focused, Achievement.Steadfast, Achievement.Wise, Achievement.Unshakable
+        }),
+        ("Your town", new[]
+        {
+            Achievement.Builder, Achievement.Neighbourly, Achievement.Farmer, Achievement.Magnificent
+        }),
+        ("Your land", new[]
+        {
+            Achievement.Woodcutter, Achievement.Pathfinder, Achievement.Lakekeeper, Achievement.Explorer,
+            Achievement.TamerOfTheWild, Achievement.Roadmaster, Achievement.Great
+        })
     };
 
     public static string Description(Achievement a) => a switch
@@ -34,6 +67,16 @@ public static class AchievementText
         Achievement.Legendary => "Complete 100 quests.",
         Achievement.Magnificent => "Have every kind of building at level 5.",
         Achievement.Focused => "Finish 10 focus rounds.",
+        Achievement.Neighbourly => "Have 5 villager houses.",
+        Achievement.Pathfinder => "Have 20 tiles of road.",
+        Achievement.Roadmaster => "Get cobblestone roads.",
+        Achievement.Lakekeeper => "Dig 6 tiles of pond.",
+        Achievement.Explorer => "Get more land for the first time.",
+        Achievement.Great => "Let your land grow to 14 × 14.",
+        Achievement.Punctual => "Complete 5 quests that have a time limit.",
+        Achievement.Honest => "Complete 10 quests with a photo as proof.",
+        Achievement.Unshakable => "Keep a habit 30 days in a row.",
+        Achievement.Wise => "Finish 50 focus rounds.",
         _ => ""
     };
 }

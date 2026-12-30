@@ -1,4 +1,5 @@
 ﻿using TaskKeep.Core.Buildings;
+using TaskKeep.Core.Map;
 
 namespace TaskKeep.Core.Kingdom;
 
@@ -15,7 +16,19 @@ public enum Achievement
     TamerOfTheWild, // clear all the wild land
     Legendary,      // complete 100 quests
     Magnificent,    // own every building type at level 5
-    Focused         // NEW: finish 10 Pomodoro rounds (added last, because saves store these as numbers)
+    Focused,        // finish 10 Pomodoro rounds
+
+    // New ones are always added at the end, because saves store these as numbers.
+    Neighbourly,    // own 5 houses
+    Pathfinder,     // own 20 road tiles
+    Roadmaster,     // get cobblestone roads (road level 4)
+    Lakekeeper,     // own 6 pond tiles
+    Explorer,       // get more land once
+    Great,          // own the biggest land
+    Punctual,       // complete 5 quests with a time limit
+    Honest,         // complete 10 quests with a proof photo
+    Unshakable,     // reach a 30-day habit streak
+    Wise            // finish 50 Pomodoro rounds
 }
 
 /// <summary>
@@ -27,9 +40,10 @@ public static class Achievements
     public static int Tier(Achievement a) => a switch
     {
         Achievement.FirstSteps or Achievement.Builder => 1,
-        Achievement.Woodcutter or Achievement.Diligent or Achievement.Focused => 2,
-        Achievement.Steadfast or Achievement.Farmer => 3,
-        Achievement.Brave or Achievement.TamerOfTheWild => 4,
+        Achievement.Woodcutter or Achievement.Diligent or Achievement.Focused or
+            Achievement.Neighbourly or Achievement.Pathfinder or Achievement.Lakekeeper or Achievement.Explorer => 2,
+        Achievement.Steadfast or Achievement.Farmer or Achievement.Punctual or Achievement.Honest => 3,
+        Achievement.Brave or Achievement.TamerOfTheWild or Achievement.Roadmaster or Achievement.Wise => 4,
         _ => 5
     };
 
@@ -47,6 +61,16 @@ public static class Achievements
         Achievement.Legendary => 100,
         Achievement.Magnificent => Building.TypesWithLevels.Count(), // every building with levels at level 5
         Achievement.Focused => 10,
+        Achievement.Neighbourly => 5,
+        Achievement.Pathfinder => 20,
+        Achievement.Roadmaster => 4,       // the road level
+        Achievement.Lakekeeper => 6,
+        Achievement.Explorer => 1,         // how often the land has grown
+        Achievement.Great => (TownMap.MaxSize - TownMap.DefaultSize) / TownMap.SizeStep,
+        Achievement.Punctual => 5,
+        Achievement.Honest => 10,
+        Achievement.Unshakable => 30,
+        Achievement.Wise => 50,
         _ => int.MaxValue
     };
 
@@ -73,6 +97,16 @@ public static class Achievements
         Achievement.Legendary => "the Legendary",
         Achievement.Magnificent => "the Magnificent",
         Achievement.Focused => "the Focused",
+        Achievement.Neighbourly => "the Neighbourly",
+        Achievement.Pathfinder => "the Pathfinder",
+        Achievement.Roadmaster => "the Roadmaster",
+        Achievement.Lakekeeper => "the Lakekeeper",
+        Achievement.Explorer => "the Explorer",
+        Achievement.Great => "the Great",
+        Achievement.Punctual => "the Punctual",
+        Achievement.Honest => "the Honest",
+        Achievement.Unshakable => "the Unshakable",
+        Achievement.Wise => "the Wise",
         _ => ""
     };
 }

@@ -516,7 +516,7 @@ public class Town
                 _quests.Count(q => q.IsCompleted),
             Achievement.Builder => _buildings.Count(b => b.HasLevels),
             Achievement.Woodcutter => ObstaclesCleared,
-            Achievement.Steadfast => BestHabitStreak,
+            Achievement.Steadfast or Achievement.Unshakable => BestHabitStreak,
             Achievement.Farmer => HarvestsCollected,
             Achievement.Brave => _quests.Count(q => q.IsCompleted && q.Size == QuestSize.Big),
             // Only the first 8 × 8 tiles count, so buying new land never takes this away.
@@ -524,7 +524,14 @@ public class Town
                 o.Position.X < TownMap.DefaultSize && o.Position.Y < TownMap.DefaultSize) ? 1 : 0,
             Achievement.Magnificent => Building.TypesWithLevels
                 .Count(type => _buildings.Any(b => b.Type == type && b.IsMaxLevel)),
-            Achievement.Focused => PomodorosCompleted,
+            Achievement.Focused or Achievement.Wise => PomodorosCompleted,
+            Achievement.Neighbourly => CountOf(BuildingType.House),
+            Achievement.Pathfinder => _roads.Count,
+            Achievement.Roadmaster => RoadLevel,
+            Achievement.Lakekeeper => _ponds.Count,
+            Achievement.Explorer or Achievement.Great => (Map.Size - TownMap.DefaultSize) / TownMap.SizeStep,
+            Achievement.Punctual => _quests.Count(q => q.IsCompleted && q.DueAt is not null),
+            Achievement.Honest => _quests.Count(q => q.IsCompleted && q.HasProof),
             _ => 0
         };
 
@@ -1073,6 +1080,14 @@ public class Town
                     town._announced.Add(achievement);
                 }
             }
+        }
+
+        // The same for the ten achievements that came with version 19: no ten celebrations in a row.
+        // The 👑 over the Castle still shows how many can be claimed.
+        if (data.Version < 19)
+        {
+            town._announced.UnionWith(Enum.GetValues<Achievement>()
+                .Where(a => a > Achievement.Focused && town.IsAchieved(a)));
         }
 
         return town;

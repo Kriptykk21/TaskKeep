@@ -65,53 +65,58 @@
         @* All achievements with their progress *@
         <div class="chronicle-page">
             <h2 class="chronicle-heading">Achievements</h2>
+            <p class="chronicle-hint">@town.Claimed.Count of @(Enum.GetValues<Achievement>().Length) claimed</p>
 
-            <ul class="achievement-list">
-                @foreach (var achievement in Enum.GetValues<Achievement>())
-                {
-                    int goal = Achievements.Goal(achievement);
-                    int progress = town.ProgressOf(achievement);
-                    int tier = Achievements.Tier(achievement);
+            @foreach (var group in AchievementText.Groups)
+            {
+                <h3 class="achievement-group">@group.Name</h3>
+                <ul class="achievement-list">
+                    @foreach (var achievement in group.Achievements)
+                    {
+                        int goal = Achievements.Goal(achievement);
+                        int progress = town.ProgressOf(achievement);
+                        int tier = Achievements.Tier(achievement);
 
-                    <li class="achievement @(town.IsClaimed(achievement) ? "claimed" : "") @(town.IsAchieved(achievement) ? "achieved" : "")">
-                        <span class="achievement-tier" title="Tier @tier">@Roman(tier)</span>
+                        <li class="achievement @(town.IsClaimed(achievement) ? "claimed" : "") @(town.IsAchieved(achievement) ? "achieved" : "")">
+                            <span class="achievement-tier" title="Tier @tier">@Roman(tier)</span>
 
-                        <div class="achievement-info">
-                            <span class="achievement-name">@AchievementText.Name(achievement)</span>
-                            <span class="achievement-desc">@AchievementText.Description(achievement)</span>
+                            <div class="achievement-info">
+                                <span class="achievement-name">@AchievementText.Name(achievement)</span>
+                                <span class="achievement-desc">@AchievementText.Description(achievement)</span>
 
-                            @if (goal > 1)
-                            {
-                                <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="@goal" aria-valuenow="@progress">
-                                    <div class="progress-fill" style="@ProgressStyle(progress, goal)"></div>
-                                </div>
-                                <span class="achievement-count">@progress / @goal</span>
-                            }
-                        </div>
+                                @if (goal > 1)
+                                {
+                                    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="@goal" aria-valuenow="@progress">
+                                        <div class="progress-fill" style="@ProgressStyle(progress, goal)"></div>
+                                    </div>
+                                    <span class="achievement-count">@progress / @goal</span>
+                                }
+                            </div>
 
-                        <div class="achievement-action">
-                            @if (town.IsClaimed(achievement))
-                            {
-                                <span class="achievement-done">Claimed ✓</span>
-                            }
-                            else if (town.CanClaim(achievement))
-                            {
-                                <button type="button" class="forge-buy" @onclick="() => Claim(achievement)">
-                                    Claim 🪙 @Achievements.Reward(achievement)
-                                </button>
-                            }
-                            else if (town.IsAchieved(achievement))
-                            {
-                                <span class="achievement-lock">Needs Castle @tier</span>
-                            }
-                            else
-                            {
-                                <span class="achievement-lock">🪙 @Achievements.Reward(achievement)</span>
-                            }
-                        </div>
-                    </li>
-                }
-            </ul>
+                            <div class="achievement-action">
+                                @if (town.IsClaimed(achievement))
+                                {
+                                    <span class="achievement-done">Claimed ✓</span>
+                                }
+                                else if (town.CanClaim(achievement))
+                                {
+                                    <button type="button" class="forge-buy" @onclick="() => Claim(achievement)">
+                                        Claim 🪙 @Achievements.Reward(achievement)
+                                    </button>
+                                }
+                                else if (town.IsAchieved(achievement))
+                                {
+                                    <span class="achievement-lock">Needs Castle @tier</span>
+                                }
+                                else
+                                {
+                                    <span class="achievement-lock">🪙 @Achievements.Reward(achievement)</span>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
         </div>
 
         @* Lifetime numbers *@
@@ -123,7 +128,10 @@
                 <div><dt>Wild land cleared</dt><dd>@town.ObstaclesCleared</dd></div>
                 <div><dt>Harvests</dt><dd>@town.HarvestsCollected</dd></div>
                 <div><dt>Best habit streak</dt><dd>@town.BestHabitStreak days</dd></div>
-                <div><dt>Buildings</dt><dd>@town.Buildings.Count</dd></div>
+                <div><dt>Buildings</dt><dd>@town.Buildings.Count(b => b.HasLevels)</dd></div>
+                <div><dt>Houses</dt><dd>@town.CountOf(BuildingType.House)</dd></div>
+                <div><dt>Road tiles</dt><dd>@town.Roads.Count</dd></div>
+                <div><dt>Land</dt><dd>@town.Map.Size × @town.Map.Size</dd></div>
                 <div><dt>Focus rounds</dt><dd>@town.PomodorosCompleted</dd></div>
                 <div><dt>Minutes focused</dt><dd>@town.FocusMinutesTotal</dd></div>
             </dl>

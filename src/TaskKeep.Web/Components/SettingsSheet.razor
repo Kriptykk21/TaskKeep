@@ -15,6 +15,13 @@
         <span class="switch @(Muted ? "" : "on")" aria-hidden="true"></span>
     </button>
 
+    @* Without sound there is no music either, so then this switch can't be used *@
+    <button type="button" class="setting-row" role="switch" aria-checked="@(MusicPlays ? "true" : "false")"
+            disabled="@Muted" @onclick="ToggleMusic">
+        <span>🎵 Music</span>
+        <span class="switch @(MusicPlays ? "on" : "")" aria-hidden="true"></span>
+    </button>
+
     <div class="settings-buttons">
         <button type="button" class="secondary-btn" @onclick="() => OnChronicle.InvokeAsync()">📖 Chronicle</button>
         <button type="button" class="secondary-btn" @onclick="() => OnAdvisor.InvokeAsync()">@AdvisorText.Icon @AdvisorText.Name</button>
@@ -61,6 +68,23 @@
     [Parameter] public EventCallback OnRestored { get; set; }
     [Parameter] public EventCallback OnReset { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool musicOn;
+    private bool MusicPlays => musicOn && !Muted;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            musicOn = await Sfx.IsMusicOnAsync(JS);
+            StateHasChanged();
+        }
+    }
+
+    private async Task ToggleMusic()
+    {
+        musicOn = await Sfx.ToggleMusicAsync(JS);
+    }
 
     private string typedName = "";
     private string? backupMessage;

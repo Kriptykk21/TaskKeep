@@ -121,5 +121,6 @@ public record TownSnapshot(
     // Version 16: houses with different looks, and roads that get better with the town.
     // Version 17: the land can grow.
     // Version 18: ponds.
-    public const int CurrentVersion = 18;
+    // Version 19: ten new achievements.
+    public const int CurrentVersion = 19;
 }

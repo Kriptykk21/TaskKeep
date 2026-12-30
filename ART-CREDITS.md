@@ -65,6 +65,8 @@ The letters in the two titles are drawn from the fonts UnifrakturCook and Cinzel
 
 All sound effects (coins, building, upgrades, the focus timer's bell, …) are made in code with the Web Audio API in `wwwroot/js/taskkeep.js`. No sound files or sound packs are used, so there is nothing to credit or licence.
 
+The same goes for the music: the seven songs were written for TaskKeep and are played by the code. They are not based on an existing song.
+
 ### About the files in this repository
 
 The building pictures are **not** included in this public repository yet. Penzilla Design has been asked for permission to publish the resized images. Until they reply, the files stay only on the developer's computer (the folder is listed in `.gitignore`), and the live demo shows the buildings without pictures.

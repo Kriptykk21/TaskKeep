@@ -60,6 +60,32 @@ public static class Sfx
         }
     }
 
+    // The background music has its own switch.
+    public static async Task<bool> IsMusicOnAsync(IJSRuntime js)
+    {
+        try
+        {
+            return await js.InvokeAsync<bool>("taskKeep.isMusicOn");
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
+    // Switches the music on or off and returns true when it is on now.
+    public static async Task<bool> ToggleMusicAsync(IJSRuntime js)
+    {
+        try
+        {
+            return await js.InvokeAsync<bool>("taskKeep.toggleMusic");
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
     // Switches the sound on or off and returns true when it is now muted.
     public static async Task<bool> ToggleMuteAsync(IJSRuntime js)
     {
