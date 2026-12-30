@@ -1,0 +1,40 @@
+@* A small flock that flies over the town now and then. Pure decoration.
+
+   Every bird has a body and three pictures of its wings: up, stretched out, and down. The CSS (.bird)
+   shows them one after the other, like in a cartoon: a few flaps, then a short glide.
+
+   It has no parameters, so Blazor draws it only once and the animation is never disturbed. *@
+
+<div class="birds" aria-hidden="true">
+    @for (int i = 0; i < Flock; i++)
+    {
+        <svg class="bird" viewBox="-2 -12 68 68">
+            <g class="bird-body-bob">
+                @* The wing on the other side of the body *@
+                <g class="wing-far">
+                    <path class="pose-up" d="M45 21C46 10 43 0 35 -7C31 3 30 12 32 21Z" />
+                    <path class="pose-out" d="M46 20C44 14 38 11 29 11C31 16 35 20 40 21Z" />
+                    <path class="pose-down" d="M46 26C46 34 43 40 37 45C34 38 33 31 35 26Z" />
+                </g>
+
+                @* Tail, body, belly, beak and eye *@
+                <path class="feathers" d="M18 26L2 21L7 27L1 32L19 31Z" />
+                <path class="feathers" d="M13 28C21 20 34 17 44 18C47 13 55 13 57 19C58 27 49 34 35 34C26 34 18 32 13 28Z" />
+                <path class="belly" d="M22 31C32 32 45 31 53 25C50 31 43 33 35 33C30 33 25 32.5 22 31Z" />
+                <path class="beak" d="M56.5 18L64 21.5L56.5 23.5Z" />
+                <circle class="eye" cx="51.5" cy="19.5" r="1.8" />
+
+                @* The wing on our side *@
+                <g class="wing-near">
+                    <path class="pose-up" d="M43 23C40 10 31 -2 15 -9C14 -3 16 1 18 4C16 6 18 11 21 13C20 17 22 22 25 26C31 30 39 28 43 23Z" />
+                    <path class="pose-out" d="M43 22C34 16 20 17 6 12C6 17 9 19 12 20C12 23 16 25 19 25C22 28 28 30 34 29C39 28 42 25 43 22Z" />
+                    <path class="pose-down" d="M43 22C41 35 32 46 17 53C15 48 17 44 19 41C17 38 19 34 22 32C21 28 23 25 26 22C31 18 39 18 43 22Z" />
+                </g>
+            </g>
+        </svg>
+    }
+</div>
+
+@code {
+    private const int Flock = 4;
+}

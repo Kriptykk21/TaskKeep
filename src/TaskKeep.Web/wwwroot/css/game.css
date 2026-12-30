@@ -2941,44 +2941,132 @@ input {
 }
 
 .bird {
+    --feathers: #f7f1e6;
+    --shade: #cfc6d4;
     position: absolute;
-    width: 26%;
-    fill: none;
-    stroke: #fffaf0;
-    stroke-width: 3;
+    /* Measured in tiles, so on bigger land the birds don't get bigger than the houses */
+    width: calc(var(--size, 36%) * 8 / var(--tiles, 8));
     overflow: visible;
-    filter: drop-shadow(0 0 0.6px #3a2438) drop-shadow(0 1px 0.6px #3a2438);
-    stroke-linecap: round;
+    stroke: #3a2438;          /* the same dark outline as the buildings */
+    stroke-width: 2.6;
     stroke-linejoin: round;
 }
 
-/* Each wing swings around the body (the point 12, 8 in the drawing), so the bird itself never flips */
-.wing {
-    transform-origin: 12px 8px;
-    animation: wing-left 0.42s ease-in-out infinite alternate;
-    animation-delay: inherit;
+    .bird .feathers,
+    .bird .wing-near {
+        fill: var(--feathers);
+    }
+
+    .bird .wing-far,
+    .bird .belly {
+        fill: var(--shade);
+    }
+
+    .bird .belly {
+        stroke: none;
+    }
+
+    .bird .beak {
+        fill: #e59a3c;
+        stroke-width: 2;
+    }
+
+    .bird .eye {
+        fill: #3a2438;
+        stroke: none;
+    }
+
+/* One round takes 1.8 s and has 12 steps: up, out, down, out, up, out, down, out, up, out, out, out.
+   The last steps are a short glide. Every wing picture is only visible in its own steps. */
+.pose-up,
+.pose-out,
+.pose-down {
+    animation: wing-up 1.8s steps(1) infinite;
+    animation-delay: var(--start, 0s);
 }
 
-.wing-right {
-    animation-name: wing-right;
+.pose-out {
+    animation-name: wing-out;
 }
 
+.pose-down {
+    animation-name: wing-down;
+}
+
+@keyframes wing-up {
+    0%, 33.33%, 66.67% {
+        opacity: 1;
+    }
+
+    8.33%, 41.67%, 75%, 100% {
+        opacity: 0;
+    }
+}
+
+@keyframes wing-out {
+    0%, 16.67%, 33.33%, 50%, 66.67% {
+        opacity: 0;
+    }
+
+    8.33%, 25%, 41.67%, 58.33%, 75%, 100% {
+        opacity: 1;
+    }
+}
+
+@keyframes wing-down {
+    0%, 25%, 58.33%, 100% {
+        opacity: 0;
+    }
+
+    16.67%, 50% {
+        opacity: 1;
+    }
+}
+
+/* Pushing the wings down lifts the body a little */
+.bird-body-bob {
+    animation: bird-bob 1.8s ease-in-out infinite;
+    animation-delay: var(--start, 0s);
+}
+
+@keyframes bird-bob {
+    0%, 33.33%, 66.67% {
+        transform: translateY(2.5px);
+    }
+
+    16.67%, 50%, 83% {
+        transform: translateY(-2.5px);
+    }
+
+    100% {
+        transform: translateY(2.5px);
+    }
+}
+
+/* Every bird has its own place, size, colour and rhythm */
 .bird:nth-child(2) {
-    left: 34%;
-    top: 9px;
-    animation-delay: -0.2s;
+    --feathers: #8fa3bd;
+    --shade: #6d7f9b;
+    --start: -0.65s;
+    left: 44%;
+    top: 14px;
+    --size: 30%;
 }
 
 .bird:nth-child(3) {
-    left: 52%;
-    top: -7px;
-    animation-delay: -0.35s;
+    --start: -1.2s;
+    left: 70%;
+    top: -13px;
+    --size: 33%;
 }
 
 .bird:nth-child(4) {
-    left: 82%;
-    top: 4px;
-    animation-delay: -0.1s;
+    --feathers: #e9cfa6;
+    --shade: #c4a67c;
+    --start: -0.35s;
+    left: 112%;
+    top: 7px;
+    --size: 30%;
 }
 
 /* They need a third of the time to cross; the rest of it they are away */
@@ -2989,26 +3077,6 @@ input {
 
     35%, 100% {
         transform: translate(1200%, -90px);
-    }
-}
-
-@keyframes wing-left {
-    from {
-        transform: rotate(12deg);
-    }
-
-    to {
-        transform: rotate(-38deg);
-    }
-}
-
-@keyframes wing-right {
-    from {
-        transform: rotate(-12deg);
-    }
-
-    to {
-        transform: rotate(38deg);
     }
 }
 
