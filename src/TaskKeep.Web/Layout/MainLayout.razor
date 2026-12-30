@@ -4,7 +4,7 @@
 @inject GameService Game
 @inject NavigationManager Nav
 
-<div class="app">
+<div class="app @(Game.IsVisiting ? "visiting" : "")">
     @* The town and the quest board are full screen, so they have no header. Every other page does. *@
     @if (!IsFullScreen)
     {
@@ -20,6 +20,15 @@
     <main class="app-main">
         @Body
     </main>
+
+    @* While visiting the sample town: a bar at the bottom of every page *@
+    @if (Game.IsVisiting)
+    {
+        <div class="visit-bar">
+            <span>👀 Sample town, nothing is saved</span>
+            <button type="button" @onclick="LeaveSampleTown">@(Game.HasOwnTown ? "Back to my town" : "Start my own town")</button>
+        </div>
+    }
 </div>
 
 @code {
@@ -32,6 +41,19 @@
     protected override void OnInitialized()
     {
         Nav.LocationChanged += OnLocationChanged;
+        Game.VisitingChanged += StateHasChanged;
+    }
+
+    private void LeaveSampleTown()
+    {
+        Game.LeaveSampleTown();
+
+        // "create" first: the town page has to be opened again, because now it shows another town.
+        Nav.NavigateTo("create");
+        if (Game.HasTown)
+        {
+            Nav.NavigateTo("");
+        }
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
@@ -43,5 +65,6 @@
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
+        Game.VisitingChanged -= StateHasChanged;
     }
 }

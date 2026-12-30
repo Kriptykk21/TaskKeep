@@ -1,0 +1,126 @@
+@using TaskKeep.Core.Kingdom
+@* Lets the player put their character together: a big picture, and rows with all choices.
+   It doesn't save anything itself: it only tells the page about every change ("data down, events up"). *@
+
+<div class="avatar-builder">
+    <div class="avatar-stage">
+        <div class="avatar-hill"></div>
+        <button type="button" class="avatar-big @(walking ? "walking" : "")" aria-label="@(walking ? "Stop" : "Walk")"
+                @onclick="() => walking = !walking">
+            <AvatarFigure Look="Value" Class="step-0" ViewBox="@Tall" />
+            <AvatarFigure Look="Value" Class="step-1" ViewBox="@Tall" Pose="1" />
+            <AvatarFigure Look="Value" Class="step-2" ViewBox="@Tall" Pose="2" />
+        </button>
+        <button type="button" class="avatar-dice" @onclick="Surprise">🎲 Surprise me</button>
+    </div>
+
+    <div class="avatar-tabs" role="tablist">
+        @foreach (var name in Tabs)
+        {
+            <button type="button" role="tab" aria-selected="@(tab == name ? "true" : "false")"
+                    class="avatar-tab @(tab == name ? "selected" : "")" @onclick="() => tab = name">
+                @name
+            </button>
+        }
+    </div>
+
+    <div class="avatar-choices">
+        @switch (tab)
+        {
+            case "Face":
+                @Swatches("Skin", AvatarLook.Skins, Value.Skin, i => Value with { Skin = i })
+                @Pictures("Beard", AvatarLook.Beards, Value.Beard, i => Value with { Beard = i }, Head)
+                <span class="label">Glasses</span>
+                <div class="avatar-row">
+                    @Picture("No glasses", !Value.Glasses, Value with { Glasses = false }, Head)
+                    @Picture("Glasses", Value.Glasses, Value with { Glasses = true }, Head)
+                </div>
+                break;
+
+            case "Hair":
+                @* Without a hat, so you can see the hair you are choosing *@
+                @Pictures("Style", AvatarLook.Hair, Value.Hair, i => Value with { Hair = i }, Head, hideHat: true)
+                @Swatches("Colour (also of the beard)", AvatarLook.HairColours, Value.HairColour, i => Value with { HairColour = i })
+                break;
+
+            case "Clothes":
+                @Pictures("Outfit", AvatarLook.Outfits, Value.Outfit, i => Value with { Outfit = i }, Body)
+                @Swatches("Colour", ColourLights, Value.Colour, i => Value with { Colour = i })
+                <span class="label">Cape</span>
+                <div class="avatar-row swatches nine">
+                    <button type="button" class="avatar-swatch none @(Value.Cape == 0 ? "selected" : "")" aria-label="No cape"
+                            @onclick="() => Change(Value with { Cape = 0 })">✕</button>
+                    @for (int i = 1; i < Avatar.Capes; i++)
+                    {
+                        int cape = i;
+                        <button type="button" class="avatar-swatch @(Value.Cape == cape ? "selected" : "")"
+                                style="background: @AvatarLook.Colours[cape - 1].Light" aria-label="@AvatarLook.Colours[cape - 1].Name cape"
+                                @onclick="() => Change(Value with { Cape = cape })"></button>
+                    }
+                </div>
+                break;
+
+            default:
+                @Pictures("On your head", AvatarLook.Hats, Value.Hat, i => Value with { Hat = i }, HeadWithHat)
+                <p class="form-note">Hats have the colour of your clothes.</p>
+                break;
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Avatar Value { get; set; } = default!;
+    [Parameter] public EventCallback<Avatar> ValueChanged { get; set; }
+
+    private static readonly string[] Tabs = { "Face", "Hair", "Clothes", "Head" };
+    private string tab = Tabs[0];
+    private bool walking;
+
+    // Which part of the figure a picture shows: "x y width height".
+    private const string Tall = "-4 -30 72 126";
+    private const string Head = "2 -8 60 60";
+    private const string HeadWithHat = "0 -28 66 80";
+    private const string Body = "0 34 64 62";
+
+    private static readonly string[] ColourLights = AvatarLook.Colours.Select(c => c.Light).ToArray();
+
+    private Task Change(Avatar avatar) => ValueChanged.InvokeAsync(avatar);
+
+    private Task Surprise() => Change(Avatar.Random(Random.Shared));
+
+    // A row of colours.
+    private RenderFragment Swatches(string title, string[] colours, int chosen, Func<int, Avatar> with) => __builder =>
+    {
+        <span class="label">@title</span>
+        <div class="avatar-row swatches">
+            @for (int i = 0; i < colours.Length; i++)
+            {
+                int index = i;   // every button needs its own copy, because i keeps counting
+                <button type="button" class="avatar-swatch @(index == chosen ? "selected" : "")" style="background: @colours[index]"
+                        aria-label="@title @(index + 1)" @onclick="() => Change(with(index))"></button>
+            }
+        </div>
+    };
+
+    // A row of small pictures: the player's own character, each with one thing changed.
+    private RenderFragment Pictures(string title, string[] names, int chosen, Func<int, Avatar> with, string viewBox,
+        bool hideHat = false) => __builder =>
+    {
+        <span class="label">@title</span>
+        <div class="avatar-row @(names.Length == 5 ? "five" : "")">
+            @for (int i = 0; i < names.Length; i++)
+            {
+                int index = i;
+                @Picture(names[index], index == chosen, with(index), viewBox, hideHat)
+            }
+        </div>
+    };
+
+    private RenderFragment Picture(string name, bool selected, Avatar avatar, string viewBox, bool hideHat = false) => __builder =>
+    {
+        <button type="button" class="avatar-option @(selected ? "selected" : "")" title="@name" aria-label="@name"
+                @onclick="() => Change(avatar)">
+            <AvatarFigure Look="@(hideHat ? avatar with { Hat = 0 } : avatar)" ViewBox="@viewBox" />
+        </button>
+    };
+}

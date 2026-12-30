@@ -52,6 +52,9 @@ public record ObstacleSnapshot(       // Version 4.
     int Y,
     int Variant);
 
+public record AvatarSnapshot(int Skin, int Hair, int HairColour, int Beard, int Outfit, int Colour,
+    int Hat, int Cape, bool Glasses);          // Version 22. How the ruler looks.
+
 public record BankSnapshot(DateTime Day, int Small, int Medium, int Big);   // Version 21. The vault of the Bank.
 
 public record RoadSnapshot(int X, int Y);   // Version 15. One road tile.
@@ -108,7 +111,8 @@ public record TownSnapshot(
     int RoadLevel = 1,                         // Version 16. How good the roads are (1 to 5).
     int LandSize = 8,                          // Version 17. How big the land is (8 to 14).
     List<PondSnapshot>? Ponds = null,          // Version 18. The ponds the player has dug.
-    BankSnapshot? Bank = null)                 // Version 21. The vault, or null without a Bank.
+    BankSnapshot? Bank = null,                 // Version 21. The vault, or null without a Bank.
+    AvatarSnapshot? Avatar = null)             // Version 22. Old saves get a look that fits their title.
 {
     // Version 1: first release.
     // Version 2: added photo proof on quests.
@@ -131,5 +135,6 @@ public record TownSnapshot(
     // Version 19: ten new achievements.
     // Version 20: quests can have steps, and habits can have chosen days.
     // Version 21: the Bank.
-    public const int CurrentVersion = 21;
+    // Version 22: the ruler has a face.
+    public const int CurrentVersion = 22;
 }

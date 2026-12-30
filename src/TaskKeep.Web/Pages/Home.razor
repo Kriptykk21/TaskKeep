@@ -223,9 +223,22 @@
                            OnToggleMute="ToggleMute"
                            OnChronicle="OpenChronicle"
                            OnAdvisor="TalkToAdvisor"
+                           OnAvatar="OpenAvatar"
                            OnRestored="BackupLoaded"
                            OnReset="ResetGame"
                            OnClose="CloseSettings" />
+        }
+
+        @* The character builder (opened from ⚙) *@
+        @if (avatarOpen)
+        {
+            <div class="sheet-backdrop" @onclick="CloseAvatar"></div>
+            <div class="sheet" role="dialog" aria-label="My character">
+                <button type="button" class="sheet-close" aria-label="Close" @onclick="CloseAvatar">✕</button>
+                <h2 class="sheet-title">My character</h2>
+                <AvatarBuilder Value="town.Avatar" ValueChanged="ChangeAvatar" />
+                <button type="button" class="primary" @onclick="CloseAvatar">Looks good!</button>
+            </div>
         }
 
         @* The advisor's morning greeting (once a day, or from ⚙) *@
@@ -436,8 +449,16 @@
         }
     }
 
+    // A link with ?visit=1 opens the sample town right away, e.g. from a portfolio.
+    [SupplyParameterFromQuery] public int? Visit { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
+        if (Visit == 1)
+        {
+            Game.VisitSampleTown();
+        }
+
         if (!Game.HasTown)
         {
             Nav.NavigateTo("create");
@@ -951,6 +972,29 @@
         {
             // Without the camera there is nothing to reset.
         }
+    }
+
+    // ---------- The player's character ----------
+
+    private bool avatarOpen;
+
+    private void OpenAvatar()
+    {
+        CloseSettings();
+        avatarOpen = true;
+    }
+
+    private async Task ChangeAvatar(Avatar avatar)
+    {
+        Game.Town!.ChangeAvatar(avatar);
+        await Sfx.PlayAsync(JS, Sound.Tap);
+    }
+
+    // Save once at the end, not for every try.
+    private async Task CloseAvatar()
+    {
+        avatarOpen = false;
+        await Game.SaveAsync();
     }
 
     // ---------- Settings and starting over ----------

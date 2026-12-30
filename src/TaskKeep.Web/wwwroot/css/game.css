@@ -3495,6 +3495,300 @@ input {
     }
 }
 
+/* ---------- The player's character ---------- */
+
+/* Three pictures on top of each other: standing, left foot, right foot */
+.ruler-body {
+    background: none;
+}
+
+    .ruler-body svg,
+    .avatar-big svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+    }
+
+.step-1,
+.step-2 {
+    visibility: hidden;
+}
+
+/* A walking villager normally changes its background picture. Here one svg after the other is shown. */
+.villager.walking .ruler-body {
+    animation: none;
+}
+
+.villager.walking .step-0,
+.avatar-big.walking .step-0 {
+    animation: step-stand .64s steps(1) infinite;
+}
+
+.villager.walking .step-1,
+.avatar-big.walking .step-1 {
+    animation: step-left .64s steps(1) infinite;
+}
+
+.villager.walking .step-2,
+.avatar-big.walking .step-2 {
+    animation: step-right .64s steps(1) infinite;
+}
+
+@keyframes step-stand {
+    0%, 50%, 100% { visibility: hidden; }
+    25%, 75% { visibility: visible; }
+}
+
+@keyframes step-left {
+    0%, 100% { visibility: visible; }
+    25%, 50%, 75% { visibility: hidden; }
+}
+
+@keyframes step-right {
+    0%, 25%, 75%, 100% { visibility: hidden; }
+    50% { visibility: visible; }
+}
+
+/* A high hat may look out at the top while swimming */
+.villager.swimming .ruler-body {
+    clip-path: inset(-40% -30% 52% -30%);
+}
+
+/* The builder */
+.avatar-stage {
+    position: relative;
+    height: 210px;
+    overflow: hidden;
+    background: linear-gradient(#a9d8ea, #d9efdc 62%);
+    border: 2px solid var(--parchment-dark);
+    border-radius: 12px;
+}
+
+.avatar-hill {
+    position: absolute;
+    left: -10%;
+    right: -10%;
+    bottom: -58px;
+    height: 110px;
+    background: #a6ab3a;
+    border: 3px solid #7d8427;
+    border-radius: 50%;
+}
+
+.avatar-big {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    width: 106px;
+    height: 185px;
+    padding: 0;
+    background: none;
+    border: none;
+    transform: translateX(-50%);
+    cursor: pointer;
+}
+
+.avatar-dice {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    min-height: 36px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--gold-light);
+    border: 2px solid var(--wood);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.avatar-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-top: 10px;
+}
+
+.avatar-tab {
+    min-height: 42px;
+    padding: 0;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--parchment-dark);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+    .avatar-tab.selected {
+        color: var(--parchment);
+        background: var(--red);
+    }
+
+/* Always the same height, so the page doesn't jump when you change the tab */
+.avatar-choices {
+    min-height: 250px;
+}
+
+.avatar-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 78px));
+    gap: 7px;
+}
+
+    .avatar-row.five {
+        grid-template-columns: repeat(5, minmax(0, 78px));
+    }
+
+    .avatar-row.swatches {
+        grid-template-columns: repeat(8, minmax(0, 40px));
+        gap: 5px;
+        padding: 4px;
+    }
+
+    .avatar-row.nine {
+        grid-template-columns: repeat(9, minmax(0, 40px));
+    }
+
+.avatar-swatch {
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 2px solid var(--wood);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+    .avatar-swatch.none {
+        font-weight: 700;
+        color: var(--ink);
+        background: #fffaf0;
+    }
+
+    .avatar-swatch.selected {
+        box-shadow: 0 0 0 3px #fffaf0, 0 0 0 6px var(--red);
+    }
+
+.avatar-option {
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 3px;
+    background: #cfe3c0;
+    border: 2px solid var(--parchment-dark);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+    .avatar-option svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
+    .avatar-option.selected {
+        border-color: var(--red);
+        box-shadow: 0 0 0 2px var(--red);
+    }
+
+.setting-avatar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+    .setting-avatar svg {
+        width: 34px;
+        height: 34px;
+        background: #cfe3c0;
+        border-radius: 50%;
+    }
+
+.chronicle-ruler {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.chronicle-portrait {
+    flex: 0 0 74px;
+    height: 100px;
+    background: linear-gradient(#a9d8ea, #d9efdc);
+    border: 3px solid var(--gold);
+    border-radius: 10px;
+}
+
+/* ---------- Visiting the sample town ---------- */
+
+.visit-btn {
+    display: block;
+    width: 100%;
+    margin: 0 0 14px;
+    padding: 12px 14px;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    color: var(--ink);
+    background: var(--gold-light);
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.visit-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.visit-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 105;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 5px 12px calc(5px + env(safe-area-inset-bottom));
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--parchment);
+    background: var(--wood);
+    border-top: 2px solid var(--gold);
+}
+
+    .visit-bar button {
+        flex: 0 0 auto;
+        min-height: 34px;
+        padding: 0 12px;
+        font: inherit;
+        color: var(--wood);
+        background: var(--gold-light);
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+/* Everything at the bottom of the town moves up a bit */
+.visiting .fab,
+.visiting .fab-small,
+.visiting .credit-corner {
+    translate: 0 -46px;
+}
+
+.visiting .board-page {
+    padding-bottom: 70px;
+}
+
 /* ---------- The Bank ---------- */
 
 .vault {

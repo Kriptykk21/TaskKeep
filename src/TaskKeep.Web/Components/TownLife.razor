@@ -8,12 +8,24 @@
    not the whole town. The movement itself is done by CSS. *@
 
 @* Villagers. They sit between the buildings: the z-index says who stands in front. *@
-@foreach (var villager in folk.Villagers)
+@foreach (var villager in folk.Everyone)
 {
     <div @key="villager.Id" class="villager @(villager.IsWalking ? "walking" : "") @(villager.FacesLeft ? "left" : "") @(IsInWater(villager) ? "swimming" : "")"
          style="@Iso.VillagerStyle(villager.Position) z-index: @DepthOf(villager); --look: @villager.Look;"
          aria-hidden="true">
-        <div class="villager-body"></div>
+        @if (villager == folk.Ruler)
+        {
+            @* You! All three pictures lie on top of each other, and the CSS shows one after the other. *@
+            <div class="villager-body ruler-body">
+                <AvatarFigure Look="Town.Avatar" Class="step-0" />
+                <AvatarFigure Look="Town.Avatar" Class="step-1" Pose="1" />
+                <AvatarFigure Look="Town.Avatar" Class="step-2" Pose="2" />
+            </div>
+        }
+        else
+        {
+            <div class="villager-body"></div>
+        }
 
         @if (villager.FishingSpot is GridPosition spot)
         {
@@ -101,7 +113,7 @@ else
     // …or this month (1–12), to look at the summer in winter: ?month=7
     [Parameter] public int? Month { get; set; }
 
-    private readonly Townsfolk folk = new();
+    private readonly Townsfolk folk = new(withRuler: true);
     private PeriodicTimer? timer;
 
     // The town's clock, or the pretended one.

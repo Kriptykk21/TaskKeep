@@ -129,14 +129,21 @@ public class Townsfolk
 
     private readonly List<Villager> _villagers = new();
     private readonly Random _random;
+    private readonly bool _withRuler;
     private int _nextId;
 
     public IReadOnlyList<Villager> Villagers => _villagers;
 
+    // The ruler walks around too, by day and by night. null when nobody asked for one, or without any free tile.
+    public Villager? Ruler { get; private set; }
+
+    public IEnumerable<Villager> Everyone => Ruler is null ? _villagers : _villagers.Append(Ruler);
+
     // Tests pass a Random with a fixed seed, so they always get the same walk.
-    public Townsfolk(Random? random = null)
+    public Townsfolk(Random? random = null, bool withRuler = false)
     {
         _random = random ?? new Random();
+        _withRuler = withRuler;
     }
 
     // Two villagers per building and one per house. At night only a quarter of them is still out.
@@ -155,13 +162,15 @@ public class Townsfolk
         _villagers.RemoveAll(v => !CanWalkOn(town, v.Position) && !IsSwimming(town, v) &&
             !FreeNeighbours(town, v.Position).Any());
 
+        PlaceRuler(town);
+
         int wanted = CountFor(town, phase);
         while (_villagers.Count > wanted)
         {
             _villagers.RemoveAt(_villagers.Count - 1);
         }
 
-        foreach (var villager in _villagers)
+        foreach (var villager in Everyone.ToList())
         {
             villager.CountDown();
 
@@ -186,6 +195,30 @@ public class Townsfolk
             _nextId++;
         }
     }
+
+    // The ruler appears in the middle of the town, and again when somebody built on their tile.
+    private void PlaceRuler(Town town)
+    {
+        if (!_withRuler)
+        {
+            return;
+        }
+
+        bool canStay = Ruler is not null &&
+            (CanWalkOn(town, Ruler.Position) || IsSwimming(town, Ruler) || FreeNeighbours(town, Ruler.Position).Any());
+
+        if (!canStay)
+        {
+            Ruler = town.Map.AllPositions()
+                .Where(p => CanWalkOn(town, p) && _villagers.All(v => v.Position != p))
+                .OrderBy(p => Math.Abs(p.X - town.Map.Size / 2) + Math.Abs(p.Y - town.Map.Size / 2))
+                .Select(p => new Villager(RulerId, 0, p))
+                .FirstOrDefault();
+        }
+    }
+
+    // Villagers count from 0, so this number is never one of theirs.
+    private const int RulerId = -1;
 
     // ---------- At the water ----------
 
@@ -275,7 +308,7 @@ public class Townsfolk
 
     // The water tiles next to this one where nobody is swimming.
     private IEnumerable<GridPosition> WaterAround(Town town, GridPosition p) =>
-        Around(p).Where(n => town.IsWater(n) && _villagers.All(v => v.Position != n));
+        Around(p).Where(n => town.IsWater(n) && Everyone.All(v => v.Position != n));
 
     // How far it is to the closest water, or null when there is none in sight.
     private static int? DistanceToWater(Town town, GridPosition p)
@@ -341,7 +374,7 @@ public class Townsfolk
 
     // The free tiles next to this one where no other villager stands.
     private IEnumerable<GridPosition> FreeNeighbours(Town town, GridPosition p) =>
-        Around(p).Where(n => CanWalkOn(town, n) && _villagers.All(v => v.Position != n));
+        Around(p).Where(n => CanWalkOn(town, n) && Everyone.All(v => v.Position != n));
 
     private static GridPosition[] Around(GridPosition p) => new GridPosition[]
     {

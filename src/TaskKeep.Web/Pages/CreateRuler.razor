@@ -8,6 +8,12 @@
     <h1>Create your ruler</h1>
     <p class="lead">Every great kingdom starts with a ruler. Who are you?</p>
 
+    @* For curious visitors: a finished town, without having to play first *@
+    <button type="button" class="visit-btn" @onclick="VisitSampleTown">
+        <span>👀 Just looking? Visit a sample town</span>
+        <span class="visit-sub">A finished town to explore. Nothing to fill in.</span>
+    </button>
+
     <label for="ruler-name">Your name</label>
     <input id="ruler-name" @bind="rulerName" @bind:event="oninput" placeholder="e.g. Misi" maxlength="30" />
 
@@ -17,11 +23,14 @@
         {
             <button type="button"
                     class="choice @(title == selectedTitle ? "selected" : "")"
-                    @onclick="() => selectedTitle = title">
+                    @onclick="() => ChooseTitle(title)">
                 @title
             </button>
         }
     </div>
+
+    <span class="label">Your look</span>
+    <AvatarBuilder Value="avatar" ValueChanged="ChangeLook" />
 
     <label for="town-name">Name your town</label>
     <input id="town-name" @bind="townName" @bind:event="oninput" placeholder="e.g. Emberhold" maxlength="30" />
@@ -51,6 +60,31 @@
     private RulerTitle selectedTitle = RulerTitle.King;
     private string? errorMessage;
 
+    private Avatar avatar = Avatar.DefaultFor(RulerTitle.King);
+    private bool lookChanged;
+
+    private void ChangeLook(Avatar look)
+    {
+        avatar = look;
+        lookChanged = true;
+    }
+
+    // A Queen starts with another look than a King, but never throw away what the player has already made.
+    private void ChooseTitle(RulerTitle title)
+    {
+        selectedTitle = title;
+        if (!lookChanged)
+        {
+            avatar = Avatar.DefaultFor(title);
+        }
+    }
+
+    private void VisitSampleTown()
+    {
+        Game.VisitSampleTown();
+        Nav.NavigateTo("");
+    }
+
     private async Task FoundTown()
     {
         if (string.IsNullOrWhiteSpace(rulerName))
@@ -65,7 +99,7 @@
             return;
         }
 
-        await Game.StartNewGameAsync(rulerName, selectedTitle, townName);
+        await Game.StartNewGameAsync(rulerName, selectedTitle, townName, avatar);
         Nav.NavigateTo("");
     }
 }

@@ -1,0 +1,265 @@
+@using System.Globalization
+@using TaskKeep.Core.Kingdom
+@* The ruler, drawn in the same style as the villagers. Everything is a layer on top of the last one:
+   cape, legs, back arm, clothes, front arm, head, beard, hair, glasses, hat.
+
+   Pose: 0 = standing, 1 and 2 = the two steps of walking. *@
+
+<svg class="@Class" viewBox="@ViewBox" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+    @* ---------- Behind the body ---------- *@
+    @if (Look.Cape > 0)
+    {
+        var cape = AvatarLook.Colours[Look.Cape - 1];
+        <path d="@CapeShape" fill="@cape.Shade" stroke="@Ink" stroke-width="4" />
+    }
+
+    @if (IsLong)
+    {
+        <ellipse cx="@N(28 + Back * .6)" cy="88" rx="6" ry="4" fill="@Shoes" stroke="@Ink" stroke-width="4" />
+        <ellipse cx="@N(37 + Front * .6)" cy="88" rx="6" ry="4" fill="@Shoes" stroke="@Ink" stroke-width="4" />
+    }
+    else
+    {
+        @foreach (var (x, step) in new[] { (27, Back), (36, Front) })
+        {
+            <path d="@($"M{x} 66L{x + step} 86")" stroke="@Ink" stroke-width="13" />
+            <path d="@($"M{x} 66L{x + step} 85")" stroke="@Legs" stroke-width="6" />
+            <ellipse cx="@(x + step + 2)" cy="88" rx="6" ry="4" fill="@Shoes" stroke="@Ink" stroke-width="4" />
+        }
+    }
+
+    <g transform="translate(0 @(Pose == 0 ? 0 : -3))">
+        @* ---------- Hair behind the head ---------- *@
+        @if (HairShown == 4)
+        {
+            <path d="M19 16Q3 17 5 37Q12 42 18 29Z" fill="@HairColour" stroke="@Ink" stroke-width="4" />
+        }
+
+        @Arm(42, Back * .8)
+
+        @* ---------- Clothes ---------- *@
+        <path d="@(IsLong ? "M22 44Q32 38 42 44L46 86Q32 92 18 86Z" : "M22 44Q32 38 42 44L45 70Q32 75 19 70Z")"
+              fill="@Body" stroke="@Ink" stroke-width="4" />
+        <path d="@(IsLong ? "M22 46L20 84L27 87L28 46Z" : "M23 46L21 69L27 71L28 46Z")" fill="@BodyShade" />
+
+        @switch (Look.Outfit)
+        {
+            case 2:   // gown: a light panel and a golden hem
+                <path d="M32 48L40 48L44 85Q38 88 33 88Z" fill="#f4ead0" stroke="@Ink" stroke-width="2" />
+                <path d="M20 82Q32 88 45 82" fill="none" stroke="@Gold" stroke-width="3.5" />
+                <path d="M21 59Q32 63 43 59" fill="none" stroke="@Gold" stroke-width="3.5" />
+                break;
+
+            case 3:   // armour: a coloured tabard over steel
+                <path d="M29 42L39 42L41 71Q34 74 28 73Z" fill="@Colour.Light" stroke="@Ink" stroke-width="2.5" />
+                <circle cx="34.5" cy="52" r="3.4" fill="@Gold" stroke="@Ink" stroke-width="1.5" />
+                <path d="M21 61Q32 65 44 61" fill="none" stroke="@Ink" stroke-width="5" />
+                <rect x="32" y="59" width="6" height="6" fill="@Gold" stroke="@Ink" stroke-width="1.5" />
+                break;
+
+            case 4:   // royal coat: white fur down the front and at the bottom
+                <path d="M31 43L38 43L41 88L32 89Z" fill="#fbf5e8" stroke="@Ink" stroke-width="2" />
+                <path d="M19 81Q32 87 45.5 81L46 86Q32 92 18 86Z" fill="#fbf5e8" stroke="@Ink" stroke-width="2" />
+                <path d="M34 52v3M36 63v3M35 74v3M24 86v2M42 85v2" stroke="@Ink" stroke-width="2" />
+                <path d="M21 60Q32 64 44 60" fill="none" stroke="@Ink" stroke-width="5" />
+                <rect x="32" y="58" width="7" height="6" fill="@Gold" stroke="@Ink" stroke-width="1.5" />
+                break;
+
+            default:  // tunic and robe: a belt
+                <path d="M21 60Q32 64 44 60" fill="none" stroke="@Ink" stroke-width="5" />
+                <rect x="33" y="58" width="6" height="6" fill="@Gold" stroke="@Ink" stroke-width="1.5" />
+                break;
+        }
+
+        @if (Look.Cape > 0)
+        {
+            var cape = AvatarLook.Colours[Look.Cape - 1];
+            <path d="M18 47Q30 36 46 45L43 51Q31 45 21 53Z" fill="@cape.Light" stroke="@Ink" stroke-width="3" />
+            <circle cx="40" cy="47.5" r="3" fill="@Gold" stroke="@Ink" stroke-width="1.5" />
+        }
+
+        @Arm(24, Front * .8)
+
+        @* ---------- Head and face ---------- *@
+        <circle cx="33" cy="27" r="16" fill="@Skin" stroke="@Ink" stroke-width="4" />
+
+        @if (Look.Beard == 1)
+        {
+            <path d="M25 32Q29 41 37 42Q46 41 48 32Q45 35 41 32Q33 36 25 32Z" fill="@HairColour" opacity=".35" />
+        }
+        else if (Look.Beard >= 3)
+        {
+            <path d="@(Look.Beard == 3
+                    ? "M22 28Q28 32 32 33Q40 31 49 31Q50 43 40 46Q26 46 22 28Z"
+                    : "M22 28Q28 32 32 33Q40 31 49 31Q53 50 41 63Q26 52 22 28Z")"
+                  fill="@HairColour" stroke="@Ink" stroke-width="3" />
+        }
+
+        <circle cx="38" cy="27" r="2.4" fill="@Ink" />
+        <circle cx="46" cy="27" r="2" fill="@Ink" />
+
+        @if (Look.Beard < 3)
+        {
+            <circle cx="36" cy="33" r="2.6" fill="#d9705e" opacity=".55" />
+        }
+
+        <path d="M41 34.5Q44 36.5 46 33.5" fill="none" stroke="@Ink" stroke-width="2.2" />
+
+        @if (Look.Beard >= 2)
+        {
+            <path d="M35 34Q38 29 43 31.5Q47 29 50 33Q46 35 43.5 33.5Q39 36 35 34Z" fill="@HairColour" stroke="@Ink" stroke-width="1.6" />
+        }
+
+        @* ---------- Hair ---------- *@
+        @switch (HairShown)
+        {
+            case 1 or 4:
+                <path d="M17 30Q14 8 34 9Q50 9 48 20Q38 21 32 17Q26 22 24 32Z" fill="@HairColour" stroke="@Ink" stroke-width="4" />
+                break;
+
+            case 2:
+                <path d="M48 19Q46 8 32 9Q14 10 15 32Q12 46 20 52Q27 48 25 38Q24 32 24 27Q34 24 36 17Q42 20 48 19Z" fill="@HairColour" stroke="@Ink" stroke-width="4" />
+                break;
+
+            case 3:
+                @foreach (var (cx, cy) in Curls)
+                {
+                    <circle cx="@cx" cy="@cy" r="8.5" fill="@Ink" />
+                }
+                @foreach (var (cx, cy) in Curls)
+                {
+                    <circle cx="@cx" cy="@cy" r="6" fill="@HairColour" />
+                }
+                <path d="M20 22Q24 10 36 13Q30 18 26 24Z" fill="@HairColour" />
+                break;
+
+            case 5:
+                <circle cx="20" cy="7" r="7" fill="@HairColour" stroke="@Ink" stroke-width="4" />
+                <path d="M17 30Q14 8 34 9Q48 9 48 18Q36 15 27 20Q23 24 22 31Z" fill="@HairColour" stroke="@Ink" stroke-width="4" />
+                break;
+
+            case 6:
+                <path d="M17 33L10 24L17 21L12 11L22 12L24 2L32 8L39 1L42 9L51 8L48 20Q38 21 32 17Q26 22 24 32Z" fill="@HairColour" stroke="@Ink" stroke-width="4" />
+                break;
+
+            case 7:
+                <circle cx="17" cy="43" r="5" fill="@HairColour" stroke="@Ink" stroke-width="3.5" />
+                <circle cx="18" cy="51" r="5" fill="@HairColour" stroke="@Ink" stroke-width="3.5" />
+                <circle cx="19" cy="59" r="4.5" fill="@HairColour" stroke="@Ink" stroke-width="3.5" />
+                <path d="M16 63h7" stroke="@Gold" stroke-width="3" />
+                <path d="M48 19Q46 8 32 9Q14 10 14 30Q13 38 18 40Q24 38 24 28Q34 24 36 17Q42 20 48 19Z" fill="@HairColour" stroke="@Ink" stroke-width="4" />
+                break;
+        }
+
+        @if (Look.Glasses)
+        {
+            <g fill="#ffffff" fill-opacity=".25" stroke="@Gold" stroke-width="2">
+                <path d="M33.5 26L22 24" />
+                <circle cx="38" cy="27" r="4.8" />
+                <circle cx="47" cy="27" r="3.6" />
+            </g>
+        }
+
+        @* ---------- Something on the head ---------- *@
+        @switch (Look.Hat)
+        {
+            case 1:
+                <path d="M18 17L15 1L24 8L32 -4L40 8L49 1L47 17Q33 22 18 17Z" fill="@Gold" stroke="@Ink" stroke-width="4" />
+                <circle cx="25" cy="14" r="2" fill="#3f8f5a" /><circle cx="33" cy="15" r="2.4" fill="#c0392b" /><circle cx="41" cy="14" r="2" fill="#3f6fae" />
+                break;
+
+            case 2:
+                <path d="M17 19Q32 11 48 18" fill="none" stroke="@Ink" stroke-width="7" />
+                <path d="M17 19Q32 11 48 18" fill="none" stroke="@Gold" stroke-width="3.5" />
+                <circle cx="42" cy="15.5" r="3.2" fill="#4fb6c8" stroke="@Ink" stroke-width="1.8" />
+                break;
+
+            case 3:
+                <path d="M19 15Q22 -6 27 -18Q31 -26 39 -19Q34 -16 36 -9Q42 2 46 15Z" fill="@Colour.Light" stroke="@Ink" stroke-width="4" />
+                <path d="M20 10Q33 15 45 10" fill="none" stroke="@Gold" stroke-width="4" />
+                <ellipse cx="33" cy="16" rx="24" ry="5.5" fill="@Colour.Light" stroke="@Ink" stroke-width="4" />
+                <path d="M31 -6l1.4 3 3.2 .3 -2.4 2.2 .7 3.2 -2.9 -1.7 -2.9 1.7 .7 -3.2 -2.4 -2.2 3.2 -.3z" fill="@Gold" />
+                break;
+
+            case 4:
+                <path d="M20 19Q22 4 34 4Q45 4 46 19Z" fill="#e8c878" stroke="@Ink" stroke-width="4" />
+                <ellipse cx="33" cy="18" rx="26" ry="6" fill="#f0d490" stroke="@Ink" stroke-width="4" />
+                <path d="M21 15Q33 19 46 15" fill="none" stroke="@Colour.Light" stroke-width="4" />
+                break;
+
+            case 5:
+                <path d="M33 6L33 -1" stroke="@Ink" stroke-width="4" />
+                <path d="M33 3Q20 -4 14 7Q24 9 33 7Z" fill="@Colour.Light" stroke="@Ink" stroke-width="4" />
+                <path d="M15 28Q12 6 33 6Q52 6 50 21L36 21L35 30L24 40Q15 38 15 28Z" fill="#b9b8cc" stroke="@Ink" stroke-width="4" />
+                break;
+
+            case 6:
+                <path d="M33 42Q18 46 14 30Q12 6 34 6Q50 7 49 17Q36 13 29 20Q24 30 33 42Z" fill="@Colour.Shade" stroke="@Ink" stroke-width="4" />
+                break;
+
+            case 7:
+                <path d="M22 10Q8 2 7 -9Q20 -6 28 8Z" fill="#f4ead0" stroke="@Ink" stroke-width="3" />
+                <path d="M16 19Q16 4 34 5Q48 6 53 18Q34 12 16 19Z" fill="@Colour.Light" stroke="@Ink" stroke-width="4" />
+                break;
+        }
+    </g>
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public Avatar Look { get; set; } = default!;
+    [Parameter] public int Pose { get; set; }
+    [Parameter] public string Class { get; set; } = "";
+
+    // The part to show: "x y width height". The default is the whole figure, the same size as a villager.
+    [Parameter] public string ViewBox { get; set; } = "0 -4 64 100";
+
+    private const string Ink = "#260a28";
+    private const string Gold = "#f3c955";
+    private const string Shoes = "#5a3020";
+    private const string Steel = "#b9b8cc";
+
+    // How far the arms and legs swing.
+    private int Front => Pose switch { 1 => 9, 2 => -7, _ => 0 };
+    private int Back => Pose switch { 1 => -7, 2 => 9, _ => 0 };
+
+    private string Skin => AvatarLook.Skins[Look.Skin];
+    private string HairColour => AvatarLook.HairColours[Look.HairColour];
+    private (string Name, string Light, string Shade) Colour => AvatarLook.Colours[Look.Colour];
+
+    // Robes, gowns and the royal coat reach down to the feet.
+    private bool IsLong => Look.Outfit is 1 or 2 or 4;
+    private bool IsArmour => Look.Outfit == 3;
+    private string Body => IsArmour ? Steel : Colour.Light;
+    private string BodyShade => IsArmour ? "#8f8ca8" : Colour.Shade;
+    private string Legs => IsArmour ? "#8f8ca8" : "#4a3550";
+
+    // Helmets and hoods cover the hair, and big hair doesn't fit under a hat.
+    private int HairShown => Look.Hat switch
+    {
+        5 or 6 => 0,
+        3 or 4 or 7 when Look.Hair is 3 or 5 or 6 => 1,
+        _ => Look.Hair
+    };
+
+    private static readonly (string X, string Y)[] Curls =
+        { ("17", "33"), ("15", "25"), ("17", "16"), ("23", "10"), ("31", "7"), ("39", "9"), ("46", "15") };
+
+    // The cape swings a little while walking.
+    private string CapeShape => Pose switch
+    {
+        1 => "M21 43Q8 62 2 82Q14 91 27 84L42 43Z",
+        2 => "M21 43Q10 62 6 84Q18 91 30 85L42 43Z",
+        _ => "M21 44Q11 64 9 86Q20 91 31 87L42 44Z"
+    };
+
+    // An arm with a hand. The upper end stays at the shoulder, the hand swings.
+    private RenderFragment Arm(int x, double swing) => __builder =>
+    {
+        <path d="@($"M{x} 47L{N(x + swing)} 63")" stroke="@Ink" stroke-width="13" />
+        <path d="@($"M{x} 47L{N(x + swing)} 61")" stroke="@BodyShade" stroke-width="6" />
+        <circle cx="@N(x + swing)" cy="64" r="4" fill="@Skin" stroke="@Ink" stroke-width="4" />
+    };
+
+    // Dots instead of commas in numbers, on every phone.
+    private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

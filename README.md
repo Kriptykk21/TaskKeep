@@ -4,7 +4,7 @@
 
 You post your real tasks on a wooden quest board, finish them in real life, earn gold, and use it to grow your own town. Free, no account, no ads, and it works offline.
 
-### [▶ Try it in your browser](https://kriptykk21.github.io/TaskKeep/)
+### [▶ Visit a finished sample town](https://kriptykk21.github.io/TaskKeep/?visit=1) · [Start your own](https://kriptykk21.github.io/TaskKeep/)
 
 | Town | Quest board | Chronicle |
 |---|---|---|
@@ -43,6 +43,7 @@ TaskKeep should help you with your day, not keep you on your phone. That idea de
 | 👑 Castle | 21 achievements, titles, and protection for more land |
 | 🏠 House | Brings one more villager to your streets |
 
+- **Your own character:** skin, hair, beard, clothes, hats, capes and glasses, more than 14 million combinations, walking through your town
 - **Aldric**, an old wizard who greets you once a day and tells you what's new
 - **A living town:** villagers who walk on your roads, fish in your ponds and swim there in summer, chimney smoke, birds, and day and night that follow your real clock
 - **Two loading screens:** a snail that carries a castle by day, and a stained glass window that lights up piece by piece by night. Both show the real progress
@@ -56,7 +57,7 @@ TaskKeep should help you with your day, not keep you on your phone. That idea de
 | Language and framework | C#, .NET 11, Blazor WebAssembly |
 | App type | Progressive Web App: installable, works offline |
 | Storage | On the device only. Nothing is sent to a server |
-| Tests | 342 xUnit tests |
+| Tests | 352 xUnit tests |
 | CI/CD | GitHub Actions: tests on every push, then deploy to GitHub Pages |
 
 ```
@@ -68,7 +69,7 @@ tests/TaskKeep.Core.Tests
 ### Some details I'm happy with
 
 - **Time can be tested.** All dates come from a `TimeProvider`, so a test can jump forward a week in one line. Streaks, harvests and deadlines are all tested this way.
-- **Old saves keep working.** The save format has a version number, now 21. Every older save is upgraded when it loads.
+- **Old saves keep working.** The save format has a version number, now 22. Every older save is upgraded when it loads.
 - **The focus timer doesn't count seconds.** It remembers when it started and works out the rest. That's why it's still right after your phone was locked for an hour.
 - **The camera runs in JavaScript.** Dragging and zooming change one CSS transform, so Blazor doesn't have to redraw the town 60 times per second.
 - **Roads fit together by themselves.** They are one SVG drawn in tile coordinates and tilted by a matrix, so corners and crossings need no extra pictures.

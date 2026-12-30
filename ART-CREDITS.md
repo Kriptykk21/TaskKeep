@@ -49,6 +49,10 @@ The Bank (`bank-1.webp` to `bank-5.webp`) is made from the pack's market table a
 
 The six villagers (`src/TaskKeep.Web/wwwroot/images/villagers/villagers.png`) are original drawings made for TaskKeep, in a style that matches the buildings. They are not from any asset pack, so they are included in this repository. The file has one row per villager and three columns: standing, left foot, right foot. The smoke, birds, lights and fireflies are drawn with CSS and SVG.
 
+## The player's character
+
+The character is drawn in code (`AvatarFigure.razor`), as layers of SVG shapes in the style of the villagers. It is original and not from any asset pack.
+
 ## Roads
 
 The roads are drawn in code (`src/TaskKeep.Web/Components/RoadLayer.razor`), not taken from the pack. Turned buildings are the pack's pictures, mirrored by the app while it runs. The app also draws every building at a size that fits on its tile.

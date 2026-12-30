@@ -22,11 +22,19 @@
         <span class="switch @(MusicPlays ? "on" : "")" aria-hidden="true"></span>
     </button>
 
+    <button type="button" class="setting-row" @onclick="() => OnAvatar.InvokeAsync()">
+        <span class="setting-avatar"><AvatarFigure Look="Town.Avatar" ViewBox="2 -8 60 60" /> My character</span>
+        <span aria-hidden="true">›</span>
+    </button>
+
     <div class="settings-buttons">
         <button type="button" class="secondary-btn" @onclick="() => OnChronicle.InvokeAsync()">📖 Chronicle</button>
         <button type="button" class="secondary-btn" @onclick="() => OnAdvisor.InvokeAsync()">@AdvisorText.Icon @AdvisorText.Name</button>
     </div>
 
+    @* The sample town isn't the player's, so there is nothing to save or to delete *@
+    @if (!Game.IsVisiting)
+    {
     <h3 class="settings-heading">Backup</h3>
     <p class="settings-text">
         Your kingdom lives only on this device. Save it as a file to keep it safe, or to move it to another phone.
@@ -37,6 +45,7 @@
         <p class="settings-note" role="status">@backupMessage</p>
     }
     <BackupPicker OnRestored="OnRestored" />
+    }
 
     <h3 class="settings-heading">About</h3>
     <p class="settings-text">
@@ -45,6 +54,8 @@
     </p>
     <ArtCredit />
 
+    @if (!Game.IsVisiting)
+    {
     <details class="danger">
         <summary>Start over</summary>
         <p class="settings-text">
@@ -57,6 +68,7 @@
             Delete my kingdom
         </button>
     </details>
+    }
 </div>
 
 @code {
@@ -65,6 +77,7 @@
     [Parameter] public EventCallback OnToggleMute { get; set; }
     [Parameter] public EventCallback OnChronicle { get; set; }
     [Parameter] public EventCallback OnAdvisor { get; set; }
+    [Parameter] public EventCallback OnAvatar { get; set; }
     [Parameter] public EventCallback OnRestored { get; set; }
     [Parameter] public EventCallback OnReset { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }

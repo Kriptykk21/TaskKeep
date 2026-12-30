@@ -40,6 +40,15 @@ public class Town
 
     public string Name { get; }
     public Ruler Ruler { get; }
+
+    // How the ruler looks. Can be changed at any time, for free.
+    public Avatar Avatar { get; private set; }
+
+    public void ChangeAvatar(Avatar avatar)
+    {
+        // Through the save format and back: that way only choices that exist can get in.
+        Avatar = Avatar.FromSnapshot(avatar.ToSnapshot());
+    }
     public int Gold { get; private set; }
 
     // The ground the buildings stand on.
@@ -115,6 +124,7 @@ public class Town
 
         Name = name.Trim();
         Ruler = ruler ?? throw new ArgumentNullException(nameof(ruler));
+        Avatar = Avatar.DefaultFor(Ruler.Title);
         Gold = StartingGold;
         _time = timeProvider ?? TimeProvider.System;
 
@@ -1023,13 +1033,19 @@ public class Town
         RoadLevel,
         Map.Size,
         _ponds.Select(p => new PondSnapshot(p.X, p.Y)).ToList(),
-        _bank.ToSnapshot());
+        _bank.ToSnapshot(),
+        Avatar.ToSnapshot());
 
     // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
     {
         var town = new Town(data.Name, new Ruler(data.RulerName, data.RulerTitle), timeProvider, addWilderness: false);
         town.Gold = data.Gold;
+        if (data.Avatar is not null)
+        {
+            town.Avatar = Avatar.FromSnapshot(data.Avatar);
+        }
+
         town.Map = TownMap.Create(data.LandSize);   // first the land, then everything on it
         town._quests.AddRange(data.Quests.Select(Quest.FromSnapshot));
 

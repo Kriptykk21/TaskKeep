@@ -36,7 +36,10 @@
         @* The title shown in the banner *@
         <div class="chronicle-page">
             <h2 class="chronicle-heading">Your title</h2>
-            <p class="chronicle-current">@town.FullTitle</p>
+            <div class="chronicle-ruler">
+                <AvatarFigure Look="town.Avatar" Class="chronicle-portrait" ViewBox="0 -28 66 90" />
+                <p class="chronicle-current">@town.FullTitle</p>
+            </div>
 
             @if (town.Claimed.Any())
             {
