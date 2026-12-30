@@ -30,7 +30,7 @@ public static class AchievementText
         Achievement.Steadfast => "Keep a habit 7 days in a row.",
         Achievement.Farmer => "Collect 20 harvests.",
         Achievement.Brave => "Complete 10 Big quests.",
-        Achievement.TamerOfTheWild => "Clear all the wild land.",
+        Achievement.TamerOfTheWild => "Clear all trees, bushes and rocks from your first 8 × 8 land.",
         Achievement.Legendary => "Complete 100 quests.",
         Achievement.Magnificent => "Have every kind of building at level 5.",
         Achievement.Focused => "Finish 10 focus rounds.",

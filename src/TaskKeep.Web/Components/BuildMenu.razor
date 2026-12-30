@@ -12,7 +12,7 @@
 
     @if (isFull)
     {
-        <p class="empty">Your town is full. Move or upgrade buildings instead.</p>
+        <p class="empty">Your town is full. @(Town.NextLandSize is null ? "Move or upgrade buildings instead." : "Clear trees and rocks, or get more land.")</p>
     }
 
     <div class="build-list">
@@ -28,6 +28,24 @@
             <span class="build-owned">@RoadHint</span>
             <span class="build-cost">🪙 @Town.RoadCost</span>
         </button>
+
+        @if (Town.NextLandSize is int landSize)
+        {
+            <button type="button" class="build-option" disabled="@(!Town.CanExtendLand)"
+                    @onclick="() => OnMoreLand.InvokeAsync()">
+                <span class="build-pic">
+                    <svg class="build-land" viewBox="0 0 64 40" aria-hidden="true">
+                        <path class="land-new" d="M32 4L62 20L32 36L2 20Z" />
+                        <path class="land-old" d="M32 4L51 14L32 24L13 14Z" />
+                    </svg>
+                </span>
+                <span class="build-name">More land</span>
+                <span class="build-owned">
+                    @(Town.Map.Size) × @(Town.Map.Size) → @landSize × @landSize@(Town.CastleLevel < Town.NextLandCastleLevel ? $". Needs a level {Town.NextLandCastleLevel} Castle" : "")
+                </span>
+                <span class="build-cost">🪙 @Town.NextLandCost</span>
+            </button>
+        }
 
         @if (!isFull)
         {
@@ -61,7 +79,8 @@
 
     // Called with the type the player picked.
     [Parameter] public EventCallback<BuildingType> OnPick { get; set; }
-    [Parameter] public EventCallback OnRoads { get; set; }   // the player picked "Roads"
+    [Parameter] public EventCallback OnRoads { get; set; }      // the player picked "Roads"
+    [Parameter] public EventCallback OnMoreLand { get; set; }   // …or "More land"
     [Parameter] public EventCallback OnClose { get; set; }
 
     private bool isFull => !Town.FreePositions().Any();

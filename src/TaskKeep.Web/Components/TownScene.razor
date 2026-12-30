@@ -1,7 +1,7 @@
 ﻿@using Microsoft.JSInterop
 @using TaskKeep.Core.Map
 @inject IJSRuntime JS
-@* The town view. A grass pattern fills the whole screen; the 8 × 8 land sits in the middle with
+@* The town view. A grass pattern fills the whole screen; the land (8 × 8 tiles at first) sits in the middle with
    the pond, trees, bushes, rocks and buildings on it, and the wild world all around. *@
 
 <div class="town-field" style="@iso.FieldStyle" @ref="fieldElement">
@@ -275,20 +275,28 @@
     // ---------- Camera (dragging and zooming the town) ----------
     // The camera itself lives in taskkeep.js; here we only connect it once the town is on screen.
     private ElementReference fieldElement;
+    private int sizeOnScreen;   // to notice when the land has grown
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        try
         {
-            try
+            if (firstRender)
             {
                 await JS.InvokeVoidAsync("taskKeep.initCamera", fieldElement);
             }
-            catch (JSException)
+            else if (sizeOnScreen != iso.Size)
             {
-                // No camera: the town still works, it just can't be dragged or zoomed.
+                // The land has grown: show all of it.
+                await JS.InvokeVoidAsync("taskKeep.showAllLand");
             }
         }
+        catch (JSException)
+        {
+            // No camera: the town still works, it just can't be dragged or zoomed.
+        }
+
+        sizeOnScreen = iso.Size;
     }
 
     // ---------- Following the mouse or finger ----------

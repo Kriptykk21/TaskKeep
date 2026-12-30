@@ -145,6 +145,14 @@
                                     <span>Next level: tier @(selected.Level + 1).</span>
                                 }
                             </p>
+                            @if (town.NextLandSize is int land)
+                            {
+                                <p class="building-job-text">
+                                    🗺️ @(town.CastleLevel >= town.NextLandCastleLevel
+                                        ? $"Strong enough for {land} × {land} land. You find it in the Build menu."
+                                        : $"At level {town.NextLandCastleLevel} your land can grow to {land} × {land}.")
+                                </p>
+                            }
                             @if (town.ClaimableCount > 0)
                             {
                                 <p class="building-job-wait">@town.ClaimableCount waiting to be claimed!</p>
@@ -172,6 +180,7 @@
             <BuildMenu Town="town"
                        OnPick="PickBuilding"
                        OnRoads="StartRoads"
+                       OnMoreLand="ExtendLand"
                        OnClose="() => buildMenuOpen = false" />
         }
 
@@ -529,6 +538,32 @@
     {
         Game.Town!.TurnBuilding(buildingId);
         await Juice(Sound.Tap, Game.Town.Gold, buildingId);
+        await Game.SaveAsync();
+    }
+
+    // ---------- More land ----------
+
+    // Called by the Build menu.
+    private async Task ExtendLand()
+    {
+        var town = Game.Town!;
+        int goldBefore = town.Gold;
+
+        try
+        {
+            town.ExtendLand();
+        }
+        catch (InvalidOperationException ex)
+        {
+            buildMenuOpen = false;
+            message = ex.Message;
+            await Oops();
+            return;
+        }
+
+        buildMenuOpen = false;
+        await Juice(null, goldBefore);
+        await Celebrate(Celebration.MoreLand(town.Map.Size));
         await Game.SaveAsync();
     }
 

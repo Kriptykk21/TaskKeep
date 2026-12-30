@@ -38,7 +38,7 @@ public class Town
     public int Gold { get; private set; }
 
     // The ground the buildings stand on.
-    public TownMap Map { get; } = TownMap.CreateDefault();
+    public TownMap Map { get; private set; } = TownMap.CreateDefault();
 
     // Read-only views for everyone else.
     public IReadOnlyList<Quest> Quests => _quests;
@@ -476,7 +476,9 @@ public class Town
             Achievement.Steadfast => BestHabitStreak,
             Achievement.Farmer => HarvestsCollected,
             Achievement.Brave => _quests.Count(q => q.IsCompleted && q.Size == QuestSize.Big),
-            Achievement.TamerOfTheWild => ObstaclesCleared > 0 && _obstacles.Count == 0 ? 1 : 0,
+            // Only the first 8 × 8 tiles count, so buying new land never takes this away.
+            Achievement.TamerOfTheWild => ObstaclesCleared > 0 && !_obstacles.Any(o =>
+                o.Position.X < TownMap.DefaultSize && o.Position.Y < TownMap.DefaultSize) ? 1 : 0,
             Achievement.Magnificent => Building.TypesWithLevels
                 .Count(type => _buildings.Any(b => b.Type == type && b.IsMaxLevel)),
             Achievement.Focused => PomodorosCompleted,
@@ -755,6 +757,63 @@ public class Town
         ? (int)Math.Round(amount * (1 + Forge.HarvestBonus), MidpointRounding.AwayFromZero)
         : amount;
 
+    // ---------- More land ----------
+
+    // How big the land will be after the next step, or null when it can't grow anymore.
+    public int? NextLandSize => Map.Size < TownMap.MaxSize ? Map.Size + TownMap.SizeStep : null;
+
+    // What the next step costs. It's a goal to save for: about 2, 4 and 8 busy days.
+    public int NextLandCost => LandCostFor(NextLandSize);
+
+    // The Castle has to be this strong to protect the new land.
+    public int NextLandCastleLevel => NextLandSize is int size
+        ? (size - TownMap.DefaultSize) / TownMap.SizeStep + 1
+        : 0;
+
+    private static int LandCostFor(int? size) => size switch
+    {
+        10 => 200,
+        12 => 500,
+        14 => 1000,
+        _ => 0
+    };
+
+    public bool CanExtendLand =>
+        NextLandSize is not null && CastleLevel >= NextLandCastleLevel && Gold >= NextLandCost;
+
+    // Pays the gold and makes the land bigger. Everything stays where it is.
+    public void ExtendLand()
+    {
+        if (NextLandSize is not int size)
+        {
+            throw new InvalidOperationException("Your land can't grow any bigger.");
+        }
+
+        if (CastleLevel < NextLandCastleLevel)
+        {
+            throw new InvalidOperationException($"You need a level {NextLandCastleLevel} Castle to protect more land.");
+        }
+
+        if (Gold < NextLandCost)
+        {
+            throw new InvalidOperationException($"Not enough gold: the new land costs {NextLandCost}, you have {Gold}.");
+        }
+
+        Gold -= NextLandCost;
+        int oldSize = Map.Size;
+        Map = TownMap.Create(size);
+
+        // The trees that stood outside now stand on the land. The first row was the open path
+        // around the town, so there is always some free space right away.
+        foreach (var position in Map.AllPositions().Where(p => Math.Max(p.X, p.Y) > oldSize))
+        {
+            if (Forest.At(position) is (ObstacleKind kind, int variant))
+            {
+                _obstacles.Add(new Obstacle(kind, position, variant));
+            }
+        }
+    }
+
     // ---------- Obstacles: trees, bushes and rocks ----------
 
     public Obstacle GetObstacle(Guid obstacleId) =>
@@ -839,13 +898,15 @@ public class Town
         _announced.ToList(),
         LastGreeting,
         _roads.Select(r => new RoadSnapshot(r.X, r.Y)).ToList(),
-        RoadLevel);
+        RoadLevel,
+        Map.Size);
 
     // Rebuild a whole town from save data. Also converts old saves (version 1 to 3).
     public static Town FromSnapshot(TownSnapshot data, TimeProvider? timeProvider = null)
     {
         var town = new Town(data.Name, new Ruler(data.RulerName, data.RulerTitle), timeProvider, addWilderness: false);
         town.Gold = data.Gold;
+        town.Map = TownMap.Create(data.LandSize);   // first the land, then everything on it
         town._quests.AddRange(data.Quests.Select(Quest.FromSnapshot));
 
         foreach (var saved in data.Buildings)

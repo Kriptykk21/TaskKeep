@@ -1,12 +1,16 @@
 ﻿namespace TaskKeep.Core.Map;
 
 /// <summary>
-/// The ground of the town: a square grid of tiles. It is the same for every player,
-/// so it is not saved — only the buildings standing on it are.
+/// The ground of the town: a square grid of tiles. For the same size it is the same for every player,
+/// so only its size is saved, and what stands on it.
 /// </summary>
 public sealed class TownMap
 {
     public const int DefaultSize = 8;
+
+    // The land grows in steps: 8 → 10 → 12 → 14.
+    public const int SizeStep = 2;
+    public const int MaxSize = 14;
 
     private readonly Terrain[,] _terrain;
 
@@ -24,9 +28,16 @@ public sealed class TownMap
     }
 
     /// <summary>The standard 8 × 8 map: grass with a small pond in the left corner.</summary>
-    public static TownMap CreateDefault()
+    public static TownMap CreateDefault() => Create(DefaultSize);
+
+    /// <summary>
+    /// The map of a town that has grown to this size. New land is added at the front, so every
+    /// old tile (and the pond) keeps its position. A size that doesn't exist becomes the closest smaller one.
+    /// </summary>
+    public static TownMap Create(int size)
     {
-        var map = new TownMap();
+        int steps = (Math.Clamp(size, DefaultSize, MaxSize) - DefaultSize) / SizeStep;
+        var map = new TownMap(DefaultSize + steps * SizeStep);
         map._terrain[0, DefaultSize - 1] = Terrain.Water;
         return map;
     }

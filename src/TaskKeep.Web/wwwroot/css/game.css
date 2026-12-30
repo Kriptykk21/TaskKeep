@@ -1332,6 +1332,9 @@ input {
 .harvest-bubble {
     position: absolute;
     transform: translate(-50%, -100%);
+    /* The bubble keeps its size when the town is zoomed in (taskkeep.js sets --camera-zoom) */
+    transform-origin: 0 0;
+    scale: calc(1 / max(1, var(--camera-zoom, 1)));
     padding: 3px 8px;
     font: inherit;
     font-size: 12px;
@@ -3394,6 +3397,24 @@ input {
 
     .build-road .road-dirt {
         stroke-width: 10;
+    }
+
+/* "More land" in the Build menu: the old land inside the new, bigger one */
+.build-land {
+    width: 64px;
+}
+
+    .build-land .land-new {
+        fill: #7f9a3a;
+        stroke: #55691f;
+        stroke-width: 2;
+        stroke-dasharray: 4 3;
+    }
+
+    .build-land .land-old {
+        fill: #c3cc6a;
+        stroke: #55691f;
+        stroke-width: 2;
     }
 
 /* Removing: the roads glow red */

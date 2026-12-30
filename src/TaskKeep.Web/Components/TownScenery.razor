@@ -56,53 +56,45 @@
         Props = BuildScenery().OrderBy(p => IsoLayout.Depth(p.Position)).ToList();
     }
 
-    // Walks over a big area around the land and decides, tile by tile, what grows there.
-    // It uses a hash instead of Random, so every player sees the same forest every time.
+    // Walks over a big area around the land and asks the forest, tile by tile, what grows there.
     private IEnumerable<Prop> BuildScenery()
     {
-        for (int y = -26; y <= Size + 25; y++)
+        // A phone is narrow but high, so above and below the land the forest has to reach further
+        // than on the sides. The bigger the land, the smaller the tiles, and the more of them fit.
+        int above = Math.Max(22, (int)(Size * 3.4));
+        int below = Math.Max(20, Size * 3);
+        int border = above;
+
+        for (int y = -border; y <= Size + border; y++)
         {
-            for (int x = -26; x <= Size + 25; x++)
+            for (int x = -border; x <= Size + border; x++)
             {
                 // Leave the land and a one-tile path around it empty.
                 if (x >= -1 && x <= Size && y >= -1 && y <= Size) continue;
 
                 // Only the part that can be on screen.
                 int across = x - y, down = x + y;
-                if (Math.Abs(across) > 22 || down < -22 || down > 2 * Size + 20) continue;
+                if (Math.Abs(across) > 22 || down < -above || down > 2 * Size + below) continue;
+
+                bool farAway = down < -22 || down > 2 * Size + 20;
+                if (farAway && Math.Abs(across) > Size + 3) continue;
 
                 // No trees in the lake; lake plants on its shore.
                 int fromLake = Math.Max(Math.Abs(x - LakeCenter.X), Math.Abs(y - LakeCenter.Y));
                 if (fromLake <= 2) continue;
 
-                uint hash = Hash(x, y);
-                uint roll = hash % 100;
-                int variant = (int)(hash / 100);
                 var position = new GridPosition(x, y);
 
                 if (fromLake == 3)
                 {
-                    if (roll < 50) yield return new Prop(position, NatureArt.PlantImage(variant));
-                    continue;
+                    uint hash = Forest.Hash(position);
+                    if (hash % 100 < 50) yield return new Prop(position, NatureArt.PlantImage((int)(hash / 100)));
                 }
-
-                if (roll < 28) yield return new Prop(position, NatureArt.ObstacleImage(ObstacleKind.Tree, variant));
-                else if (roll < 33) yield return new Prop(position, NatureArt.ObstacleImage(ObstacleKind.Rock, variant));
-                else if (roll < 41) yield return new Prop(position, NatureArt.ObstacleImage(ObstacleKind.Bush, variant));
+                else if (Forest.At(position) is (ObstacleKind kind, int variant))
+                {
+                    yield return new Prop(position, NatureArt.ObstacleImage(kind, variant));
+                }
             }
-        }
-    }
-
-    // Mixes x and y into a number that looks random but is always the same for the same tile.
-    private static uint Hash(int x, int y)
-    {
-        unchecked
-        {
-            uint h = (uint)(x * 73856093) ^ (uint)(y * 19349663);
-            h ^= h >> 13;
-            h *= 0x5bd1e995;
-            h ^= h >> 15;
-            return h;
         }
     }
 }

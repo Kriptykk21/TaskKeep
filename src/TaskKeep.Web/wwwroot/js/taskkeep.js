@@ -19,6 +19,7 @@
     let moved = false;
     let suppressClick = false;
     let windowListenersAdded = false;
+    let started = false;   // true after the first start view; later the camera stays where it was
 
     const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -28,6 +29,7 @@
 
         scene.style.transform =
             `translateX(-50%) translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`;
+        scene.style.setProperty('--camera-zoom', camera.zoom);
 
         const style = getComputedStyle(field);
         const tiles = tileCount();
@@ -83,6 +85,38 @@
         camera.zoom = clamp(camera.zoom, minZoom(), maxZoom());
         keepInView();
         apply();
+    }
+
+    // The start view. The first land fits on the screen completely. Bigger land would make everything
+    // tiny, so there we start closer, with the buildings in the middle of the screen.
+    function goHome() {
+        camera.x = 0;
+        camera.y = 0;
+        camera.zoom = tileCount() / 8;
+        apply();
+
+        if (camera.zoom > 1) {
+            const middle = middleOfTown();
+            const screen = field.getBoundingClientRect();
+            camera.x += screen.left + screen.width / 2 - middle.x;
+            camera.y += screen.top + screen.height / 2 - middle.y;
+        }
+
+        fitAndApply();
+    }
+
+    // Where the middle of all buildings is on the screen right now (or of the land, without buildings).
+    function middleOfTown() {
+        const boxes = [...scene.querySelectorAll('.town-building, .building-label')]
+            .map(building => building.getBoundingClientRect());
+        if (boxes.length === 0) boxes.push(scene.getBoundingClientRect());
+
+        const x = boxes.map(box => box.left + box.width / 2);
+        const y = boxes.map(box => box.top + box.height / 2);
+        return {
+            x: (Math.min(...x) + Math.max(...x)) / 2,
+            y: (Math.min(...y) + Math.max(...y)) / 2
+        };
     }
 
     // Zooms so that the point under (screenX, screenY) stays under the finger or mouse.
@@ -608,11 +642,21 @@
                 windowListenersAdded = true;
             }
 
-            fitAndApply();
+            if (started) {
+                fitAndApply();
+            } else {
+                started = true;
+                goHome();
+            }
         },
 
         // Called by the 🧭 button: back to the start view.
         resetCamera: () => {
+            if (field && scene) goHome();
+        },
+
+        // Called when the land has grown: show all of it.
+        showAllLand: () => {
             camera.x = 0;
             camera.y = 0;
             camera.zoom = 1;

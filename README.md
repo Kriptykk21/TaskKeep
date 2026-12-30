@@ -28,6 +28,7 @@ TaskKeep should help you with your day, not keep you on your phone. That idea de
 - **Daily habits** with streaks
 - **Focus timer** (Pomodoro) with several rhythms
 - **A town you build freely** on an isometric map: place, move, turn and upgrade buildings, draw roads, fill the streets with houses, clear the forest
+- **Land that grows:** from 8 × 8 up to 14 × 14 tiles, with the real trees of the forest on it
 - **Roads that grow with the town:** from dirt to royal stone, whenever all buildings reach the next level
 - **Every building has a job**
 
@@ -38,7 +39,7 @@ TaskKeep should help you with your day, not keep you on your phone. That idea de
 | ⚒️ Blacksmith | Permanent upgrades |
 | 🛒 Market | New deals every day |
 | 📚 Library | Unlocks the focus timer |
-| 👑 Castle | Achievements and titles |
+| 👑 Castle | Achievements, titles, and protection for more land |
 | 🏠 House | Brings one more villager to your streets |
 
 - **Aldric**, an old wizard who greets you once a day and tells you what's new
@@ -54,7 +55,7 @@ TaskKeep should help you with your day, not keep you on your phone. That idea de
 | Language and framework | C#, .NET 11, Blazor WebAssembly |
 | App type | Progressive Web App: installable, works offline |
 | Storage | On the device only. Nothing is sent to a server |
-| Tests | 277 xUnit tests |
+| Tests | 294 xUnit tests |
 | CI/CD | GitHub Actions: tests on every push, then deploy to GitHub Pages |
 
 ```
@@ -66,7 +67,7 @@ tests/TaskKeep.Core.Tests
 ### Some details I'm happy with
 
 - **Time can be tested.** All dates come from a `TimeProvider`, so a test can jump forward a week in one line. Streaks, harvests and deadlines are all tested this way.
-- **Old saves keep working.** The save format has a version number, now 16. Every older save is upgraded when it loads.
+- **Old saves keep working.** The save format has a version number, now 17. Every older save is upgraded when it loads.
 - **The focus timer doesn't count seconds.** It remembers when it started and works out the rest. That's why it's still right after your phone was locked for an hour.
 - **The camera runs in JavaScript.** Dragging and zooming change one CSS transform, so Blazor doesn't have to redraw the town 60 times per second.
 - **Roads fit together by themselves.** They are one SVG drawn in tile coordinates and tilted by a matrix, so corners and crossings need no extra pictures.
