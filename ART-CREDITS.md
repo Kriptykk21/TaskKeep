@@ -22,7 +22,7 @@ The licence allows changes as long as they are credited and documented. These ar
 5. **Grass background (`grass-pattern.webp`)** is a small repeating picture cut out of a field of the pack's grass tiles, scaled down to 256 × 128 px.
 6. **Library pictures (`library-1.webp` … `library-5.webp`)** are five of the pack's cream-coloured houses, resized and placed exactly like the other buildings (point 1).
 7. **Trees, bushes, rocks and lake plants (`nature/`)** are pack pictures resized (trees 80%, bushes and plants 75%, rocks 55%), placed bottom-centred on a 256 × 300 px transparent canvas, converted to WebP and renamed (`tree-0.webp` …).
-8. No colours, outlines or shapes of the original art were changed.
+8. No colours, outlines or shapes of the original art were changed, except for the villager houses and the Bank (see below).
 
 The big lake (`nature/lake.webp`) is not from the pack: it was drawn for TaskKeep in a matching style.
 
@@ -75,4 +75,4 @@ The same goes for the music: the seven songs were written for TaskKeep and are p
 
 ### About the files in this repository
 
-The building pictures are **not** included in this public repository yet. Penzilla Design has been asked for permission to publish the resized images. Until they reply, the files stay only on the developer's computer (the folder is listed in `.gitignore`), and the live demo shows the buildings without pictures.
+The building pictures are **not** included in this public repository, because the licence of the pack does not allow sharing the files. They are kept in a private repository and are only added to the finished app when it is published. Please buy the pack from Penzilla Design if you want to use the art.

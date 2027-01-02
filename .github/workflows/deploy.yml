@@ -27,6 +27,24 @@ jobs:
       - name: Run all tests
         run: dotnet test
 
+      # The bought building pictures live in a private repository, because
+      # their licence does not allow sharing the files. They are only added
+      # here, to the finished app, and never to this public repository.
+      - name: Get the building pictures (private repository)
+        uses: actions/checkout@v4
+        with:
+          repository: Kriptykk21/TaskKeep-art
+          ssh-key: ${{ secrets.ART_DEPLOY_KEY }}
+          path: art
+          persist-credentials: false
+
+      - name: Put the pictures into the app
+        run: |
+          test -f art/buildings/farm-1.webp
+          test -d art/buildings/nature
+          mkdir -p src/TaskKeep.Web/wwwroot/images/buildings
+          cp -r art/buildings/. src/TaskKeep.Web/wwwroot/images/buildings/
+
       - name: Publish the Blazor app
         run: dotnet publish src/TaskKeep.Web/TaskKeep.Web.csproj -c Release -o release
 
